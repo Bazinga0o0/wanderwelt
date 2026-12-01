@@ -562,6 +562,12 @@ type Session struct {
 	// OnReady ist gelaufen.
 	hbReady       bool
 	readyNotified bool
+	// coordEnding: Der Koordinator hat im letzten Lebenszeichen gemeldet, dass
+	// er „ending“ kennt (ein älterer lehnt das Feld ab, darum sendet die
+	// Sitzung es erst dann). hbEnding: ending im zuletzt gesendeten
+	// Lebenszeichen.
+	coordEnding bool
+	hbEnding    bool
 
 	players     []string
 	nextPlayers time.Time
@@ -1047,16 +1053,17 @@ func (s *Session) step(now time.Time) {
 	}
 }
 
-// reportNotReady: Das zuletzt gesendete Lebenszeichen meldete „bereit“, und
-// die Sitzung endet (Stop beginnt) – dann sofort ein Lebenszeichen mit
-// ready=false, nicht erst im Takt (dessen Zeitplan bleibt). Der Koordinator
-// entzieht einem Host, der nach einer Zurückhol-Anfrage zu lange „bereit“
-// meldet, den Zuschlag; ein Host, der kurz vor dieser Frist zu stoppen
-// beginnt, verlöre sonst seinen Schluss-Stand. Läuft gerade ein
+// reportNotReady: Das zuletzt gesendete Lebenszeichen meldete „bereit“ (oder
+// nicht „beendet“, obwohl die Sitzung jetzt endet und der Koordinator das
+// kennt), und die Sitzung endet (Stop beginnt) – dann sofort ein Lebenszeichen
+// mit ready=false (und ending), nicht erst im Takt (dessen Zeitplan bleibt).
+// Der Koordinator entzieht einem Host, der nach einer Zurückhol-Anfrage zu
+// lange „bereit“ meldet, den Zuschlag; ein Host, der kurz vor dieser Frist zu
+// stoppen beginnt, verlöre sonst seinen Schluss-Stand. Läuft gerade ein
 // Lebenszeichen, kommt der nächste Schritt mit dessen Ergebnis. Ein
 // abgerissener tunnel bei laufender Sitzung meldet sich weiter im Takt.
 func (s *Session) reportNotReady(now time.Time) {
-	if s.heartbeating() && !s.hbBusy && s.hbReady && !s.active() {
+	if s.heartbeating() && !s.hbBusy && !s.active() && (s.hbReady || s.endingReportable() && !s.hbEnding) {
 		s.heartbeat(now)
 	}
 }
@@ -1116,6 +1123,14 @@ func (s *Session) ready(now time.Time) bool {
 	}
 	t := s.tunnel()
 	return t != nil && !now.Before(t.started.Add(tunnelSettle))
+}
+
+// endingReportable: Die Sitzung endet (Stop läuft, Schluss-Stand, oder das
+// Ende ist verlangt), und der Koordinator kennt „ending“. Der Host hält den
+// Zuschlag dann noch bis zum Schluss-Stand, startet aber nichts: Andere sollen
+// „beendet“ sehen und nicht „startet die Welt“.
+func (s *Session) endingReportable() bool {
+	return s.coordEnding && (s.ending || s.phase == phStopping || s.phase == phFinal)
 }
 
 // heartbeating: Der Zuschlag wird noch gebraucht (auch beim sauberen Ende,
@@ -1567,7 +1582,8 @@ func (s *Session) heartbeat(now time.Time) {
 		players = slices.Clone(s.players)
 	}
 	s.hbReady = s.ready(now)
-	req := api.HeartbeatRequest{LeaseID: s.d.LeaseID, MachineID: s.d.MachineID, Players: players, Ready: s.hbReady}
+	s.hbEnding = s.endingReportable()
+	req := api.HeartbeatRequest{LeaseID: s.d.LeaseID, MachineID: s.d.MachineID, Players: players, Ready: s.hbReady, Ending: s.hbEnding}
 	s.launch(func() func() {
 		ctx, cancel := context.WithTimeout(s.work, heartbeatTimeout)
 		resp, err := s.d.Client.Heartbeat(ctx, req)
@@ -1590,6 +1606,7 @@ func (s *Session) onHeartbeat(sentAt time.Time, resp *api.HeartbeatResponse, err
 		}
 		s.hbFails = 0
 		s.coordNew = resp != nil
+		s.coordEnding = resp != nil && resp.EndingOK
 		if resp != nil && resp.Restore != nil {
 			s.onRestoreNotice(*resp.Restore)
 		}

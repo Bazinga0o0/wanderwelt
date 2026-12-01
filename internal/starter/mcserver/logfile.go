@@ -1,6 +1,7 @@
 package mcserver
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,6 +17,8 @@ const (
 	logMaxBytes = 20 << 20
 	// tailBytes: so viel der letzten Ausgabe bleibt für Fehlermeldungen.
 	tailBytes = 8 << 10
+	// maxZeile: längere Zeilen gehen nicht an onLine (Puffer bleibt klein).
+	maxZeile = 2 << 10
 )
 
 // logFile nimmt stdout und stderr des Servers auf: angehängt an
@@ -32,6 +35,13 @@ type logFile struct {
 	f    *os.File
 	size int64
 	tail []byte
+
+	// onLine, wenn gesetzt (vor dem ersten Write), bekommt jede vollständige
+	// Zeile der Ausgabe ohne Zeilenende. Es läuft im Schreibpfad und darf
+	// nie blockieren.
+	onLine   func(line string)
+	partial  []byte // angefangene Zeile
+	overlong bool   // die angefangene Zeile ist länger als maxZeile
 }
 
 func openLog(dir string) (*logFile, error) {
@@ -67,6 +77,7 @@ func (l *logFile) Write(p []byte) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.keepTail(p)
+	l.scanLines(p)
 	if l.f != nil && l.size > 0 && l.size+int64(len(p)) > logMaxBytes {
 		l.rotate()
 	}
@@ -89,6 +100,37 @@ func (l *logFile) rotate() {
 		return
 	}
 	_ = l.open(false)
+}
+
+// scanLines schneidet die Ausgabe in Zeilen (die Stücke von Write enden
+// irgendwo) und reicht jede vollständige an onLine. Überlange Zeilen werden
+// verworfen.
+func (l *logFile) scanLines(p []byte) {
+	if l.onLine == nil {
+		return
+	}
+	for len(p) > 0 {
+		i := bytes.IndexByte(p, '\n')
+		stueck := p
+		if i >= 0 {
+			stueck = p[:i]
+		}
+		if !l.overlong {
+			if len(l.partial)+len(stueck) > maxZeile {
+				l.overlong, l.partial = true, l.partial[:0]
+			} else {
+				l.partial = append(l.partial, stueck...)
+			}
+		}
+		if i < 0 {
+			return
+		}
+		if !l.overlong {
+			l.onLine(strings.TrimSuffix(string(l.partial), "\r"))
+		}
+		l.partial, l.overlong = l.partial[:0], false
+		p = p[i+1:]
+	}
 }
 
 func (l *logFile) keepTail(p []byte) {

@@ -546,3 +546,47 @@ func TestBestPingTieAndNoMinimum(t *testing.T) {
 		t.Fatalf("Ping 900 bei überlegener Hardware = %d, erwartet 1", got)
 	}
 }
+
+// Info.Ending kommt aus dem Lebenszeichen des Haupt-Zuschlags, nur dieses
+// Zuschlags, und ist mit Rückgabe, Ablauf und neuem Zuschlag weg.
+func TestSetEnding(t *testing.T) {
+	m, clk, _ := newManager(t)
+	c := candidate(1)
+	g := requestHost(t, m, clk, c)
+	ending := func() bool {
+		info, ok := m.Info()
+		return ok && info.Ending
+	}
+	if ending() {
+		t.Fatal("direkt nach dem Zuschlag schon beendend")
+	}
+	m.SetEnding(g.LeaseID+1, true) // fremder Zuschlag
+	if ending() {
+		t.Fatal("SetEnding mit falscher LeaseID wirkt")
+	}
+	m.SetEnding(g.LeaseID, true)
+	if !ending() {
+		t.Fatal("SetEnding wirkt nicht")
+	}
+	m.SetEnding(g.LeaseID, false)
+	if ending() {
+		t.Fatal("Lebenszeichen ohne ending nimmt es nicht zurück")
+	}
+	m.SetEnding(g.LeaseID, true)
+	if err := m.Release(g.LeaseID, c.MachineID); err != nil {
+		t.Fatal(err)
+	}
+	g2 := requestHost(t, m, clk, candidate(2))
+	if ending() {
+		t.Fatal("neuer Zuschlag erbt „beendet“")
+	}
+	m.SetEnding(g2.LeaseID, true)
+	clk.Advance(LeaseTTL + time.Second)
+	if exp, _ := m.Expire(); !exp {
+		t.Fatal("Zuschlag nicht abgelaufen")
+	}
+	g3 := requestHost(t, m, clk, candidate(3))
+	if ending() {
+		t.Fatalf("Zuschlag %d erbt „beendet“ nach dem Ablauf", g3.LeaseID)
+	}
+}

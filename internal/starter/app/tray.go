@@ -34,8 +34,9 @@ type trayMenu struct {
 	shownIcon   phase
 	iconSet     bool
 	importShown bool
-	plainShown  bool // „Hosten ohne Weitergabe beenden“ ist sichtbar
-	stopHosting bool // der Menüpunkt „beenden“ trägt den Host-Text
+	plainShown  bool   // „Hosten ohne Weitergabe beenden“ ist sichtbar
+	stopHosting bool   // der Menüpunkt „beenden“ trägt den Host-Text
+	playLabel   string // Beschriftung des Menüpunkts „Hosten starten“ / „Mitspielen“
 
 	// dauer: Haken „Dauerbetrieb“; dauerShown ist der angezeigte Stand.
 	dauer      *systray.MenuItem
@@ -70,7 +71,9 @@ func (a *App) onTrayReady() {
 	systray.AddSeparator()
 	// Linksklick aufs Symbol öffnet das Fenster, Rechtsklick zeigt das Menü.
 	systray.SetOnTapped(func() { go openWindow() })
-	m.play = systray.AddMenuItem("Spielen", "Hosten oder mitspielen")
+	playLabel, playHint, _ := trayPlayEintrag(nil, "", false)
+	m.play = systray.AddMenuItem(playLabel, playHint)
+	m.playLabel = playLabel
 	stopLabel, stopHint := fensterapi.BeendenText(true)
 	m.stop = systray.AddMenuItem(stopLabel, stopHint)
 	m.stopHosting = true
@@ -177,35 +180,7 @@ func (a *App) updateTray(m *trayMenu) {
 	case detail != "":
 		line1 += ": " + detail
 	}
-	var line2 string
-	switch {
-	case statusErr != nil:
-		line2 = "Koordinator nicht erreichbar"
-	case status == nil:
-		line2 = ""
-	case status.Maintenance != nil && fort:
-		line2 = fensterapi.WartungTrayFortsetzen
-	case status.Maintenance != nil:
-		line2 = fensterapi.WartungTray
-	case fort && status.Handover == nil && status.Host == nil:
-		line2 = fensterapi.FortsetzenTray
-	case status.Handover != nil:
-		line2 = fensterapi.UebergabeText(status.Handover)
-	case status.Host == nil:
-		line2 = "Niemand hostet"
-	case status.HostUploading:
-		line2 = hostAnzeige(status.Host) + " lädt einen Stand hoch"
-	case !status.HostReady:
-		line2 = "Host: " + hostAnzeige(status.Host) + " · startet die Welt …"
-	default:
-		line2 = "Host: " + hostAnzeige(status.Host)
-		if len(status.Players) > 0 {
-			line2 += " · Spieler: " + strings.Join(status.Players, ", ")
-		} else {
-			line2 += " · Spieler: –"
-		}
-	}
-	systray.SetTooltip(tooltip(line1, line2))
+	systray.SetTooltip(tooltip(line1, trayStatusZeile(status, statusErr, me, fort, hosting && ph == phUploading)))
 
 	if asHost := hosting || busy == dauerLabel; asHost != m.stopHosting {
 		label, hint := fensterapi.BeendenText(asHost)
@@ -234,11 +209,18 @@ func (a *App) updateTray(m *trayMenu) {
 		}
 		m.fortShown = fort
 	}
-	// Die Bewerbung nach der Wartung sperrt „Spielen“ nicht: Ein Klick ersetzt sie.
-	if busy != "" && busy != fortLabel && !hosting {
-		m.play.Disable()
-	} else {
+	// „Hosten starten“ bzw. „Mitspielen“ je nach Status; die Bewerbung nach
+	// der Wartung sperrt den Punkt nicht: Ein Klick ersetzt sie.
+	playLabel, playHint, playEnabled := trayPlayEintrag(status, busy, hosting)
+	if playLabel != m.playLabel {
+		m.play.SetTitle(playLabel)
+		m.play.SetTooltip(playHint)
+		m.playLabel = playLabel
+	}
+	if playEnabled {
 		m.play.Enable()
+	} else {
+		m.play.Disable()
 	}
 	admin := me != nil && me.Admin
 	if admin != m.importShown {
@@ -257,6 +239,50 @@ func (a *App) updateTray(m *trayMenu) {
 		}
 		m.dauerShown = on
 	}
+}
+
+// trayStatusZeile ist die zweite Zeile des Tooltips: Stand des Hosts. endet:
+// Dieser PC stoppt gerade seinen Server und lädt den Schluss-Stand hoch.
+func trayStatusZeile(status *api.Status, statusErr error, me *api.Me, fort, endet bool) string {
+	switch {
+	case statusErr != nil:
+		return "Koordinator nicht erreichbar"
+	case status == nil:
+		return ""
+	case status.Maintenance != nil && fort:
+		return fensterapi.WartungTrayFortsetzen
+	case status.Maintenance != nil:
+		return fensterapi.WartungTray
+	case fort && status.Handover == nil && status.Host == nil:
+		return fensterapi.FortsetzenTray
+	case status.Handover != nil:
+		return fensterapi.UebergabeText(status.Handover)
+	case status.Host == nil:
+		return "Niemand hostet"
+	case status.HostUploading:
+		return hostAnzeige(status.Host) + " lädt einen Stand hoch"
+	case status.HostEnding || endet && status.Host.IstIch(me):
+		// Nicht „startet die Welt“: Der Host hört auf und lädt den Stand hoch.
+		return "Host: " + hostAnzeige(status.Host) + " · " + fensterapi.HostBeendetText
+	case !status.HostReady:
+		return "Host: " + hostAnzeige(status.Host) + " · startet die Welt …"
+	}
+	line := "Host: " + hostAnzeige(status.Host)
+	if len(status.Players) > 0 {
+		return line + " · Spieler: " + strings.Join(status.Players, ", ")
+	}
+	return line + " · Spieler: –"
+}
+
+// trayPlayEintrag: Beschriftung, Erklärung und Klickbarkeit des Menüpunkts,
+// der „Spielen“ auslöst. Hostet niemand, heißt er „Hosten starten“, hostet
+// jemand (auch dieser PC), „Mitspielen“ (dann ist „Hosten starten“ nicht
+// anklickbar, weil es ihn nicht gibt). Gesperrt ist er wie bisher, solange
+// eine andere Aktion läuft – außer beim Hosten und bei der Bewerbung nach
+// der Wartung.
+func trayPlayEintrag(status *api.Status, busy string, hosting bool) (label, hint string, enabled bool) {
+	label, hint = fensterapi.SpielenText(status)
+	return label, hint, busy == "" || busy == fortLabel || hosting
 }
 
 // tooltip setzt zwei Zeilen zusammen und kürzt sie auf die Länge, die
@@ -402,7 +428,7 @@ func (a *App) endPlayingMode(ask, handover bool) {
 	case hosting:
 		q := "Du hostest gerade. Der Server wird gestoppt, der Stand hochgeladen und der Zuschlag freigegeben."
 		if len(players) > 0 {
-			q = fmt.Sprintf("Du hostest gerade, online sind: %s.\n\nDer Server stoppt dann für alle. Wer weiterspielen will, klickt danach „Spielen“ und wird neuer Host.", strings.Join(players, ", "))
+			q = fmt.Sprintf("Du hostest gerade, online sind: %s.\n\nDer Server stoppt dann für alle. Wer weiterspielen will, klickt danach „Hosten starten“ und wird neuer Host.", strings.Join(players, ", "))
 		}
 		give := handover && len(others) > 0
 		if give {

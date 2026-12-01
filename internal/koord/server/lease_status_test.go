@@ -397,3 +397,66 @@ func TestStatusMembers(t *testing.T) {
 		t.Errorf("Members = %d, erwartet mindestens userA und userB", st.Members)
 	}
 }
+
+// Beendet der Host sein Hosten (Server stoppt, Schluss-Stand wird
+// hochgeladen), hält er den Zuschlag weiter, ist aber nicht bereit. Der Status
+// sagt dann „beendet“ und nicht wie beim Start „noch nicht bereit“. Ein
+// Lebenszeichen ohne ending (älterer Starter) nimmt es wieder zurück; mit der
+// Rückgabe ist es weg.
+func TestHostEndingInStatus(t *testing.T) {
+	srv, clk, _ := newServer(t, "dev")
+	ts := httptest.NewServer(srv)
+	defer ts.Close()
+
+	res := playElection(t, ts.URL, clk, userA, api.PlayRequest{MachineID: "pc-a"})
+	if res.resp.Role != api.RoleHost {
+		t.Fatalf("Zuschlag: %+v", res.resp)
+	}
+	beat := func(ready, ending bool) api.HeartbeatResponse {
+		t.Helper()
+		var out api.HeartbeatResponse
+		hb := api.HeartbeatRequest{LeaseID: res.resp.LeaseID, MachineID: "pc-a", Players: []string{}, Ready: ready, Ending: ending}
+		if code := call(t, ts.URL, userA, http.MethodPost, "/v1/lease/heartbeat", hb, &out); code != http.StatusOK {
+			t.Fatalf("Lebenszeichen: %d", code)
+		}
+		return out
+	}
+	check := func(what string, wantReady, wantEnding bool) {
+		t.Helper()
+		st := getStatus(t, ts.URL, userB)
+		if st.Host == nil || st.HostReady != wantReady || st.HostEnding != wantEnding || st.HostUploading {
+			t.Fatalf("%s: Host %+v, bereit %v, beendet %v, lädt hoch %v", what, st.Host, st.HostReady, st.HostEnding, st.HostUploading)
+		}
+	}
+
+	check("direkt nach dem Zuschlag (Start)", false, false)
+	if out := beat(false, false); !out.EndingOK {
+		t.Fatal("Antwort auf das Lebenszeichen: ending_ok fehlt")
+	}
+	check("Welt lädt noch", false, false)
+	beat(true, false)
+	check("Server läuft", true, false)
+	beat(false, true)
+	check("Server stoppt, Schluss-Stand", false, true)
+	// Selbst ein spätes ready=true gilt nicht für einen Host, der beendet.
+	beat(true, true)
+	check("ready und ending zugleich", false, true)
+	beat(false, false)
+	check("Lebenszeichen ohne ending", false, false)
+	beat(false, true)
+	if code := call(t, ts.URL, userA, http.MethodPost, "/v1/lease/release",
+		api.ReleaseRequest{LeaseID: res.resp.LeaseID, MachineID: "pc-a"}, nil); code != http.StatusNoContent {
+		t.Fatalf("Rückgabe: %d", code)
+	}
+	if st := getStatus(t, ts.URL, userB); st.Host != nil || st.HostEnding {
+		t.Fatalf("Status nach Rückgabe: %+v", st)
+	}
+	// Der nächste Zuschlag beginnt ohne „beendet“.
+	res = playElection(t, ts.URL, clk, userB, api.PlayRequest{MachineID: "pc-b"})
+	if res.resp.Role != api.RoleHost {
+		t.Fatalf("zweiter Zuschlag: %+v", res.resp)
+	}
+	if st := getStatus(t, ts.URL, userA); st.Host == nil || st.HostEnding {
+		t.Fatalf("Status beim nächsten Host: %+v", st)
+	}
+}

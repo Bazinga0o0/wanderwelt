@@ -417,9 +417,16 @@ func (a *App) toggleDauerbetrieb() {
 // Dauerbetrieb um, geht es danach weiter wie beim Haken im Tray
 // (dauerSwitched, im Hintergrund).
 func (a *App) saveProfile(p api.Profile) error {
+	_, err := a.speichereProfil(p)
+	return err
+}
+
+// speichereProfil ist saveProfile und liefert dazu das bisherige Profil
+// (bei Lesefehler das Standardprofil).
+func (a *App) speichereProfil(p api.Profile) (old api.Profile, err error) {
 	a.dauer.fileMu.Lock()
-	old, _ := bench.LoadProfile()
-	err := bench.SaveProfile(p)
+	old, _ = bench.LoadProfile()
+	err = bench.SaveProfile(p)
 	switched := err == nil && a.dauer.on.Load() != p.Dauerbetrieb
 	if err == nil {
 		a.setDauerbetrieb(p.Dauerbetrieb, "Fenster")
@@ -432,7 +439,7 @@ func (a *App) saveProfile(p api.Profile) error {
 		// Der Koordinator filtert Kandidaten nach dem gemeldeten Profil.
 		go a.reportProfile(p)
 	}
-	return err
+	return old, err
 }
 
 // dauerSwitched: Der Dauerbetrieb wurde ausdrücklich umgeschaltet (Tray oder
@@ -468,7 +475,7 @@ func (a *App) dauerHint() string {
 		return ""
 	}
 	return "\n\nDauerbetrieb ist an: Er pausiert danach – dieser PC hostet erst wieder von selbst, " +
-		"wenn du „Spielen“ klickst oder wanderwelt neu startest."
+		"wenn du „Hosten starten“ klickst oder wanderwelt neu startest."
 }
 
 // minutes: „10 min“ (ganze Minuten), sonst die Go-Dauer.

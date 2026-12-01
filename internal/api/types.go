@@ -210,6 +210,11 @@ type HeartbeatRequest struct {
 	// StarterVersion: Version des Starters (für die Gesundheit der Admins);
 	// ältere Starter senden sie nicht.
 	StarterVersion string `json:"starter_version,omitempty"`
+	// Ending: Die Sitzung endet (Server stoppt, Schluss-Stand, Übergabe);
+	// Ready ist dann false. Der Starter sendet es nur, wenn der Koordinator
+	// es kennt (HeartbeatResponse.EndingOK): Ein älterer lehnt unbekannte
+	// Felder ab.
+	Ending bool `json:"ending,omitempty"`
 }
 
 // ReleaseRequest gibt den Zuschlag zurück.
@@ -226,10 +231,14 @@ type ReleaseRequest struct {
 // Server, danach ist er vielleicht abgestürzt.
 // HostUploading: Der Zuschlag dient nur dem Hochladen eines Stands
 // (Nachreichen, Welt übernehmen); einen Server gibt es dann nicht.
+// HostEnding: Der Host beendet sein Hosten gerade (Server stoppt, der
+// Schluss-Stand wird hochgeladen); er hält den Zuschlag noch, ist aber nicht
+// bereit und startet nichts. Ältere Koordinatoren kennen das Feld nicht.
 type Status struct {
 	Host             *HostInfo `json:"host,omitempty"`
 	HostReady        bool      `json:"host_ready"`
 	HostUploading    bool      `json:"host_uploading,omitempty"`
+	HostEnding       bool      `json:"host_ending,omitempty"`
 	Players          []string  `json:"players"`
 	HeadGeneration   int64     `json:"head_generation"`
 	WorldID          string    `json:"world_id"`
@@ -721,6 +730,9 @@ type HeartbeatResponse struct {
 	Maintenance *Maintenance `json:"maintenance,omitempty"`
 	// MainPort: der neue Host soll jetzt auch den Haupt-Port öffnen.
 	MainPort bool `json:"main_port,omitempty"`
+	// EndingOK: Der Koordinator kennt HeartbeatRequest.Ending; erst dann
+	// sendet der Starter es.
+	EndingOK bool `json:"ending_ok,omitempty"`
 	// MembersVersion ändert sich, wenn Mitglieder oder Rollen sich ändern
 	// (Neuladen, Rollen-Umschalten); der Host holt dann die Host-Einstellungen
 	// neu und gleicht Whitelist und Ops des laufenden Servers an. 0: unbekannt.

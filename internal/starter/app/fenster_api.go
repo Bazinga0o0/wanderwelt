@@ -64,6 +64,7 @@ const (
 	aktionImport        = "import"
 	aktionProfil        = "profil"
 	aktionAutostart     = "autostart"
+	aktionLauncher      = "launcher" // „Minecraft-Launcher beim Klick öffnen“ (je PC)
 	aktionZurueckholen  = "zurueckholen"
 	aktionSpeicher      = "speicher"
 	aktionRolle         = "rolle"
@@ -177,7 +178,7 @@ func (a *App) ansicht(w http.ResponseWriter, r *http.Request, name string) {
 // mit dem Ergebnis; Fehler als 4xx bzw. 5xx mit {"fehler": …}.
 func (a *App) aktion(w http.ResponseWriter, r *http.Request, name string, body []byte) {
 	switch name {
-	case aktionBeenden, aktionBeendenOhne, aktionImport, aktionProfil, aktionAutostart, aktionZurueckholen,
+	case aktionBeenden, aktionBeendenOhne, aktionImport, aktionProfil, aktionAutostart, aktionLauncher, aktionZurueckholen,
 		aktionSpeicher, aktionRolle, aktionLogordner, aktionFehlerbericht, aktionMcName, aktionBeitritt, aktionNotfall, aktionNotfallOrdner, aktionGruppe, aktionEntdeckenBeitritt,
 		aktionWelt, aktionWeltNeu, aktionWeltAendern, aktionWeltLoeschen, aktionFortsetzen, aktionBenach:
 		log.Printf("Fenster: %s", name)
@@ -237,11 +238,12 @@ func (a *App) aktion(w http.ResponseWriter, r *http.Request, name string, body [
 			antwortFehler(w, http.StatusBadRequest, "Leistungsprofil nicht lesbar: "+err.Error())
 			return
 		}
-		if err := a.saveProfile(p); err != nil {
+		hinweis, err := a.saveProfileLive(r.Context(), p)
+		if err != nil {
 			antwortFehler(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		antwortJSON(w, http.StatusOK, p)
+		antwortJSON(w, http.StatusOK, profilAntwort{Profile: p, Hinweis: hinweis})
 	case aktionAutostart:
 		var req struct {
 			An bool `json:"an"`
@@ -257,6 +259,21 @@ func (a *App) aktion(w http.ResponseWriter, r *http.Request, name string, body [
 		}
 		log.Printf("Autostart %s (Fenster)", onOff(req.An))
 		antwortJSON(w, http.StatusOK, map[string]bool{"an": autostartOn()})
+	case aktionLauncher:
+		var req struct {
+			An bool `json:"an"`
+		}
+		if err := json.Unmarshal(body, &req); err != nil {
+			antwortFehler(w, http.StatusBadRequest, "Launcher: Körper nicht lesbar: "+err.Error())
+			return
+		}
+		if err := setLauncherOeffnen(req.An); err != nil {
+			log.Printf("Fenster: Launcher öffnen %s: %v", onOff(req.An), err)
+			antwortFehler(w, http.StatusInternalServerError, "Die Einstellung lässt sich nicht speichern: "+err.Error())
+			return
+		}
+		log.Printf("Minecraft-Launcher beim Klick öffnen: %s (Fenster)", onOff(req.An))
+		antwortJSON(w, http.StatusOK, map[string]bool{"an": launcherOeffnenAn()})
 	case aktionZurueckholen:
 		var req api.RestoreRequest
 		if err := json.Unmarshal(body, &req); err != nil || req.WorldID == "" || req.Number <= 0 {
@@ -425,6 +442,9 @@ func (a *App) zustand() fensterapi.Zustand {
 		Hosting: a.hostCancel != nil,
 		Status:  a.status,
 		Me:      a.me,
+		// Server stoppt, Schluss-Stand wird hochgeladen (endHosting, Haken
+		// stopping): nicht „Hostet“, nicht „startet“.
+		HostBeendet: a.hostCancel != nil && a.phase == phUploading,
 	}
 	if a.statusErr != nil {
 		z.StatusErr = explain(a.statusErr)
@@ -457,6 +477,7 @@ func (a *App) zustand() fensterapi.Zustand {
 	}
 	z.RAMTotalMB = ramTotalMB()
 	z.Autostart = autostartOn()
+	z.LauncherAus = !launcherOeffnenAn()
 	z.Notfallkopie = a.notfallZustand()
 	z.Hinweise = a.hinweise.abfrage(fensterNow())
 	z.Fortsetzen = a.fortZustand()

@@ -33,6 +33,9 @@ func TestMaintenanceEndNotifiesWithoutReplay(t *testing.T) {
 
 // Läuft die Wartung ab, meldet der nächste Status es einmal.
 func TestMaintenanceOverNotifiesOnce(t *testing.T) {
+	// Eigenes Home: Sonst liest der Test die echten Benachrichtigungs-Einstellungen
+	// dieses PCs (ist „Wartung“ dort aus, bleibt der Hinweis aus).
+	t.Setenv("WANDERWELT_HOME", t.TempDir())
 	notes := countNotify(t)
 	a := &App{ctx: t.Context(), c: replayCoord(t), status: &api.Status{Maintenance: &api.Maintenance{Reason: "x"}}}
 	a.pollStatus(false) // replayCoord antwortet mit {}: keine Wartung mehr

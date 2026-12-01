@@ -22,11 +22,12 @@
 //	GET  /v1/welten          → api.WorldList (JSON; jedes Mitglied)
 //	GET  /v1/entdecken[?neu=1] → Entdecken (JSON): gelistete Gruppen der tunnel-Server
 //	POST /v1/{gruppe|entdeckenbeitritt} = {"id": …} bzw. {"url": …, "name": …}
-//	POST /v1/{play|beenden|beendenohne|import|profil|autostart|zurueckholen|speicher|rolle|mcname|beitritt|logordner|benachrichtigung}
+//	POST /v1/{play|beenden|beendenohne|import|profil|autostart|launcher|zurueckholen|speicher|rolle|mcname|beitritt|logordner|benachrichtigung}
 //	POST /v1/{welt|weltneu|weltaendern|weltloeschen}
 //
 // Körper der Aktionen (JSON): import = {"dir": …, "ohne_spielerdatei":
-// bool}; profil = api.Profile; autostart = {"an": bool}; zurueckholen =
+// bool}; profil = api.Profile; autostart = {"an": bool}; launcher = {"an":
+// bool} („Minecraft-Launcher beim Klick öffnen“, je PC; Antwort {"an": bool}); zurueckholen =
 // api.RestoreRequest; speicher = api.BudgetRequest; rolle = {"id": …,
 // "admin": bool, "op": bool}; mcname = {"id": …, "name": …}; beitritt = {"id": …, "annehmen": bool}
 // (id: Kennung des Mitglieds bzw. der Anfrage; Beitrittsanfrage annehmen oder
@@ -67,19 +68,26 @@ import (
 
 // Zustand ist der Schnappschuss der laufenden Instanz für das Fenster.
 type Zustand struct {
-	Version      string
-	Phase        string // Text wie im Tooltip, z. B. „Bereit“, „Hostet“, „Spielt mit“
-	Detail       string // z. B. „lädt die Welt: 45 %“
-	Busy         string
-	LastErr      string
-	Hosting      bool
-	HostAddr     string
-	Status       *api.Status
-	StatusErr    string
-	Me           *api.Me
-	Profil       api.Profile
-	RAMTotalMB   int
-	Autostart    bool
+	Version string
+	Phase   string // Text wie im Tooltip, z. B. „Bereit“, „Hostet“, „Spielt mit“
+	Detail  string // z. B. „lädt die Welt: 45 %“
+	Busy    string
+	LastErr string
+	Hosting bool
+	// HostBeendet: Dieser PC beendet seine Host-Sitzung gerade (Server stoppt,
+	// Schluss-Stand wird hochgeladen); gilt nur zusammen mit Hosting.
+	HostBeendet bool
+	HostAddr    string
+	Status      *api.Status
+	StatusErr   string
+	Me          *api.Me
+	Profil      api.Profile
+	RAMTotalMB  int
+	Autostart   bool
+	// LauncherAus: „Minecraft-Launcher beim Klick öffnen“ ist ausgeschaltet
+	// (gilt je PC). Umgekehrt benannt, damit der Nullwert der Standard (an)
+	// ist, auch gegenüber einer älteren Instanz, die das Feld nicht kennt.
+	LauncherAus  bool
 	Notfallkopie Notfallkopie
 	// Gruppencode: Beitritts-Code dieser Gruppe (nur öffentliche Adressen,
 	// nie ein Token) zum Weitergeben; leer: nicht möglich.
@@ -437,6 +445,26 @@ func BeendenText(hosting bool) (label, hinweis string) {
 	return "Nicht mehr mitspielen", "Minecraft schließt du selbst; wanderwelt übernimmt dann nicht mehr automatisch"
 }
 
+// Beschriftungen des Knopfs, der die Aktion „play“ auslöst (die Aktion selbst
+// heißt intern weiter „Spielen“): Hostet niemand, startet er das Hosten, sonst
+// meldet er den PC als Mitspieler.
+const (
+	HostenStartenLabel = "Hosten starten"
+	MitspielenLabel    = "Mitspielen"
+)
+
+// SpielenText ist Beschriftung und Erklärung des Knopfs „Hosten starten“ bzw.
+// „Mitspielen“ (Tray und Fenster) zum Status st. Hostet jemand, ist es
+// „Mitspielen“; sonst (auch bei noch unbekanntem Status) „Hosten starten“.
+// Wer zwischen Statusabfrage und Klick zum Host wurde, macht aus dem Klick
+// auf „Hosten starten“ ein Mitspielen (der Koordinator entscheidet).
+func SpielenText(st *api.Status) (label, hinweis string) {
+	if st != nil && st.Host != nil {
+		return MitspielenLabel, "Beim laufenden Host mitspielen"
+	}
+	return HostenStartenLabel, "Die Welt auf diesem PC hosten – geht nur, solange niemand hostet"
+}
+
 // WartungTray ist die Zeile im Tooltip des Trays während einer Wartung am
 // Server (angekündigt oder laufend).
 const WartungTray = "Wartung am Server – Spielen ist gleich wieder möglich"
@@ -468,6 +496,10 @@ func AndereSpieler(players []string, own string) []string {
 	}
 	return out
 }
+
+// HostBeendetText steht beim Host, der gerade aufhört (Server stoppt, der
+// Schluss-Stand wird hochgeladen), statt „startet die Welt …“.
+const HostBeendetText = "beendet gerade und lädt den Stand hoch"
 
 // UebergabeText beschreibt eine laufende Übergabe (Tooltip, Start-Reiter);
 // "" ohne Übergabe.

@@ -1,11 +1,11 @@
-// Server-Mod für wanderwelt: Chatverlauf im Weltordner, Wiedergabe beim Beitritt.
+// Server-Mod für wanderwelt: Chatverlauf im Weltordner, Wiedergabe beim Beitritt; Befehl /wanderwelt weiten.
 // Bauen: JDK 25, dann `gradlew build` → build/libs/wanderwelt-chatverlauf-26.2-<version>.jar
 // Minecraft 26.x ist nicht mehr verschleiert: Loom ohne Mappings, Mojang-Namen.
 plugins {
 	id 'net.fabricmc.fabric-loom' version '1.19.4'
 }
 
-version = '1.1.0'
+version = '1.2.1'
 group = 'de.wanderwelt'
 
 base {

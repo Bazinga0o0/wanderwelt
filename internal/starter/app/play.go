@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Bazinga0o0/wanderwelt/internal/api"
@@ -29,13 +30,27 @@ import (
 // Neustart.
 const launcherHint = " War der Minecraft-Launcher schon offen, starte ihn einmal neu, damit er das Profil sieht."
 
+// launcherHintAus ersetzt die Bitte „Launcher bitte selbst starten“, wenn die
+// Einstellung „Minecraft-Launcher beim Klick öffnen“ aus ist: wanderwelt
+// öffnet nichts, sagt aber, was zu tun ist (und dass ein schon offener
+// Launcher neu starten muss).
+const launcherHintAus = " Öffne den Minecraft-Launcher und wähle das Profil wanderwelt. War er schon offen, starte ihn einmal neu, damit er das Profil sieht."
+
+// openLauncherFn öffnet den Launcher (im Test austauschbar).
+var openLauncherFn = deps.OpenLauncher
+
 // openLauncher öffnet den Minecraft-Launcher und liefert den Schluss des
 // Hinweises: geöffnet → launcherHint; sonst die Bitte, ihn selbst zu
 // starten – in der Testumgebung ohne launcherHint (der echte Launcher sieht
-// sie ohnehin nicht).
+// sie ohnehin nicht). Ist die Einstellung „Minecraft-Launcher beim Klick
+// öffnen“ aus (je PC), öffnet es nichts und liefert launcherHintAus. Alle
+// Stellen, die den Launcher von selbst öffnen, gehen hierüber.
 func openLauncher() string {
 	const self = " Minecraft-Launcher bitte selbst starten."
-	err := deps.OpenLauncher()
+	if !launcherOeffnenAn() {
+		return launcherHintAus
+	}
+	err := openLauncherFn()
 	if err != nil {
 		log.Printf("Launcher: %v", err)
 	}
@@ -205,7 +220,7 @@ func (a *App) playWith(ctx context.Context, auto int, dauer bool, fp *fortPlay) 
 		a.setPhase(phReady, "")
 		if fp != nil {
 			// Still: Das Fenster war zu, oder die Welt geht gerade nicht; wer
-			// spielen will, klickt „Spielen“.
+			// spielen will, klickt „Hosten starten“ bzw. „Mitspielen“.
 			log.Printf("Fortsetzen: der Koordinator lehnt ab: %s", cmp.Or(resp.Reason, "ohne Grund"))
 			if resp.Reason != api.ReasonResumeClosed {
 				go notify("Das Hosten wurde nach der Wartung nicht fortgesetzt: " + cmp.Or(resp.Reason, "der Koordinator lehnt ab"))
@@ -215,7 +230,7 @@ func (a *App) playWith(ctx context.Context, auto int, dauer bool, fp *fortPlay) 
 		if dauer {
 			return fmt.Errorf("der Koordinator lehnt ab: %s", cmp.Or(resp.Reason, "ohne Grund"))
 		}
-		go notify("Spielen geht gerade nicht: " + cmp.Or(resp.Reason, "der Koordinator lehnt ab"))
+		go notify("Das geht gerade nicht: " + cmp.Or(resp.Reason, "der Koordinator lehnt ab"))
 		return nil
 	default:
 		a.releaseWorld()
@@ -410,14 +425,14 @@ func (a *App) watchJoin(ctx context.Context, cancel context.CancelFunc, seq int,
 			return
 		}
 		a.setPhase(phReady, "")
-		go notify(name + " hostet nicht mehr. Klicke „Spielen“, um neu zu starten.")
+		go notify(name + " hostet nicht mehr. Klicke „Hosten starten“, um neu zu starten.")
 	case watchHandedOver:
 		// Der Host wechselte per Übergabe: Der Mitspieler bleibt Mitspieler
 		// (Phase bleibt „spielt mit“); kein neues „Spielen“, kein Launcher.
 		log.Printf("Mitspielen: %s hat das Hosten übergeben – weiter als Mitspieler", name)
 	case hostNeverReady:
 		a.setPhase(phReady, "")
-		go notify(fmt.Sprintf("%s ist nach %v noch nicht bereit. Klicke „Spielen“, um es noch einmal zu versuchen.", name, joinReadyMax))
+		go notify(fmt.Sprintf("%s ist nach %v noch nicht bereit. Klicke „Mitspielen“, um es noch einmal zu versuchen.", name, joinReadyMax))
 	}
 }
 
@@ -516,8 +531,25 @@ func (a *App) startHost(in playInput, resp *api.PlayResponse, dauer bool, ov *ov
 	ctx, cancel := context.WithCancel(a.ctx)
 	done := make(chan struct{})
 	addr := cmp.Or(resp.MinecraftAddress, a.minecraftAddress())
+	srv := &watchedServer{
+		Server:   mcserver.NewFabric(),
+		started:  func() { a.setDetail("Server läuft, wartet auf tunnel …") },
+		stopping: func() { a.setPhase(phUploading, a.stoppingDetail()) },
+	}
+	// Ändert ein Op die Weiten im Spiel, übernimmt das Profil sie.
+	if w, ok := srv.Server.(interface {
+		OnWeitenImSpiel(func(sicht, simulation int))
+	}); ok {
+		// Über eine Schnittstelle: weitenImSpiel speichert das Profil und führt
+		// damit (wie bei autoPlay) zu dauerPlay zurück, ein direkter Aufruf
+		// wäre ein Initialisierungszyklus.
+		var uebernehmer interface {
+			weitenImSpiel(*watchedServer, int, int)
+		} = a
+		w.OnWeitenImSpiel(func(sicht, simulation int) { uebernehmer.weitenImSpiel(srv, sicht, simulation) })
+	}
 	a.mu.Lock()
-	a.hostCancel, a.hostDone, a.hostAddr = cancel, done, addr
+	a.hostCancel, a.hostDone, a.hostAddr, a.hostSrv = cancel, done, addr, srv
 	ownName := ""
 	if a.me != nil {
 		ownName = a.me.MinecraftName
@@ -526,11 +558,6 @@ func (a *App) startHost(in playInput, resp *api.PlayResponse, dauer bool, ov *ov
 	a.setPhase(phStarting, "lädt die Welt …")
 	winsys.KeepAwake(true)
 
-	srv := &watchedServer{
-		Server:   mcserver.NewFabric(),
-		started:  func() { a.setDetail("Server läuft, wartet auf tunnel …") },
-		stopping: func() { a.setPhase(phUploading, a.stoppingDetail()) },
-	}
 	pr := newPercent(func(p int) { a.setDetail(fmt.Sprintf("lädt die Welt: %d %%", p)) })
 	ho := a.uebergabe.newSession()
 	a.tunnelHinweis.Store(false)
@@ -585,9 +612,15 @@ func (a *App) startHost(in playInput, resp *api.PlayResponse, dauer bool, ov *ov
 		saved := pending && errors.Is(markerErr, fs.ErrNotExist)
 		winsys.KeepAwake(false)
 		a.mu.Lock()
-		a.hostCancel, a.hostDone = nil, nil
+		a.hostCancel, a.hostDone, a.hostSrv = nil, nil, nil
 		a.mu.Unlock()
 		a.releaseWorld()
+		// Der Zuschlag ist zurück (oder übergeben): Der Status im Fenster ist
+		// noch der von vor dem Beenden (dieser PC als Host, womöglich „startet
+		// die Welt …“) und stimmt bis zum nächsten Takt nicht mehr.
+		if a.client() != nil {
+			go a.pollStatus(false)
+		}
 		if me, ok := errors.AsType[*host.MaintenanceError](err); ok {
 			// Das Ende wegen Wartung (nie ein Ende durch den Nutzer): merken, damit
 			// nach der Wartung gemeinsam fortgesetzt wird (fortsetzen.go).
@@ -821,17 +854,24 @@ type watchedServer struct {
 	mcserver.Server
 	started  func()
 	stopping func()
+	// laeuft: Der Server ist gestartet (RCON antwortet) und wird noch nicht
+	// gestoppt; nur dann lassen sich Befehle wie die neuen Weiten schicken.
+	laeuft atomic.Bool
 }
 
 func (w *watchedServer) Start(ctx context.Context) error {
 	err := w.Server.Start(ctx)
-	if err == nil && w.started != nil {
-		w.started()
+	if err == nil {
+		w.laeuft.Store(true)
+		if w.started != nil {
+			w.started()
+		}
 	}
 	return err
 }
 
 func (w *watchedServer) Stop(ctx context.Context) error {
+	w.laeuft.Store(false)
 	if w.stopping != nil {
 		w.stopping()
 	}

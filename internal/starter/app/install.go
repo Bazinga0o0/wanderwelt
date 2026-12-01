@@ -119,7 +119,7 @@ func (a *App) install(ctx context.Context) error {
 	if err := deps.EnsureLauncherProfile(m.MinecraftVersion); err != nil {
 		log.Printf("Installation: %v", err)
 		if errors.Is(err, fs.ErrNotExist) {
-			notes = append(notes, "Der Minecraft-Launcher wurde noch nie gestartet. Das Profil „wanderwelt“ legt wanderwelt beim ersten „Spielen“ an.")
+			notes = append(notes, "Der Minecraft-Launcher wurde noch nie gestartet. Das Profil „wanderwelt“ legt wanderwelt beim ersten Hosten oder Mitspielen an.")
 		} else {
 			notes = append(notes, "Das Launcher-Profil „wanderwelt“ ließ sich nicht anlegen: "+err.Error())
 		}
@@ -173,7 +173,7 @@ func abschluss(updated bool, name string, notes []string) {
 		return
 	}
 	text := fmt.Sprintf("Fertig%s! wanderwelt läuft jetzt im Infobereich der Taskleiste und startet mit Windows.\n\n"+
-		"Zum Spielen: Desktop-Verknüpfung „wanderwelt – Spielen“ oder Rechtsklick aufs Symbol → Spielen.\n\n"+
+		"Zum Spielen: Desktop-Verknüpfung „wanderwelt – Spielen“ oder Rechtsklick aufs Symbol → Hosten starten bzw. Mitspielen.\n\n"+
 		"Die Welt wird jetzt im Hintergrund vorgeladen.", mitKomma(name))
 	if len(notes) > 0 {
 		text += "\n\nHinweise:\n• " + strings.Join(notes, "\n• ")

@@ -144,6 +144,74 @@ func TestReadyDropReportedAtOnce(t *testing.T) {
 	checkUploaded(t, e.checkAfterRun(t), e.co.head(t))
 }
 
+// Beginnt das Ende (Stop, Schluss-Stand), meldet die Sitzung es mit ending –
+// sofort und in jedem weiteren Lebenszeichen bis zur Rückgabe, damit der
+// Status „beendet gerade“ sagt und nicht „startet die Welt“. Vorher nie.
+func TestEndingReportedWithStop(t *testing.T) {
+	e := newHostEnv(t, []string{"Alex"})
+	e.co.hbResp.Store(&api.HeartbeatResponse{EndingOK: true})
+	e.srv.stopGate = make(chan struct{})
+	r := e.start(t)
+	e.drv.advanceTo(65 * time.Second)
+	before := e.co.heartbeatEndings()
+	if len(before) == 0 || slices.Contains(before, true) {
+		t.Fatalf("ending vor dem Ende %v, erwartet nur false", before)
+	}
+	e.drv.resync()
+	r.cancel()
+	e.drv.allow = 1 // Stop hängt im stopGate
+	e.drv.advanceTo(65 * time.Second)
+	got := e.co.heartbeatEndings()
+	if len(got) != len(before)+1 || !got[len(got)-1] {
+		t.Fatalf("ending bei 65 s %v nach %v, erwartet sofort ein Lebenszeichen mit true", got[len(before):], before)
+	}
+	// Auch im Takt, solange der Stop dauert.
+	e.drv.advanceTo(85 * time.Second)
+	if got := e.co.heartbeatEndings(); len(got) < len(before)+2 || slices.Contains(got[len(before):], false) {
+		t.Fatalf("ending während des Stops %v, erwartet nur true", got[len(before):])
+	}
+	e.drv.allow = 0
+	e.drv.resync()
+	close(e.srv.stopGate)
+	if err := r.wait(t); err != nil {
+		t.Fatalf("Run = %v", err)
+	}
+}
+
+// Ein Koordinator, der „ending“ nicht kennt (204 ohne Körper, oder ohne
+// ending_ok), bekommt es nie: Er lehnt unbekannte Felder mit 400 ab, und der
+// Host verlöre darüber den Zuschlag.
+func TestEndingNotSentToOlderCoordinator(t *testing.T) {
+	for name, resp := range map[string]*api.HeartbeatResponse{
+		"204 ohne Körper":         nil,
+		"JSON ohne ending_ok":     {},
+		"JSON mit ending_ok=nein": {EndingOK: false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newHostEnv(t, []string{"Alex"})
+			if resp != nil {
+				e.co.hbResp.Store(resp)
+			}
+			e.srv.stopGate = make(chan struct{})
+			r := e.start(t)
+			e.drv.advanceTo(65 * time.Second)
+			e.drv.resync()
+			r.cancel()
+			e.drv.allow = 1
+			e.drv.advanceTo(85 * time.Second)
+			if got := e.co.heartbeatEndings(); len(got) == 0 || slices.Contains(got, true) {
+				t.Fatalf("ending %v, erwartet nie true", got)
+			}
+			e.drv.allow = 0
+			e.drv.resync()
+			close(e.srv.stopGate)
+			if err := r.wait(t); err != nil {
+				t.Fatalf("Run = %v", err)
+			}
+		})
+	}
+}
+
 // ---- Zurückholen ----
 
 // testNotice: „Chef“ holt den Stand von 11:05 UTC zurück.

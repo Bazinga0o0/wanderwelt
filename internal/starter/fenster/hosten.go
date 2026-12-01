@@ -1,6 +1,7 @@
 package fenster
 
 import (
+	"cmp"
 	"runtime"
 	"strconv"
 	"time"
@@ -78,11 +79,20 @@ type hostenAnsicht struct {
 	runde          uint64
 	wartet         bool
 	fehler         string
-	gespeichert    merker[api.Profile] // bis der Zustand das Gespeicherte zeigt
+	// rueckmeldung: Text der Instanz zum letzten Speichern (etwa „Gilt
+	// sofort: …“); steht neben dem Knopf, bis wieder etwas geändert wird.
+	rueckmeldung string
+	gespeichert  merker[api.Profile] // bis der Zustand das Gespeicherte zeigt
 
 	autoWartet  bool
 	autoFehler  string
 	autoGemerkt merker[bool]
+
+	// Minecraft-Launcher beim Klick öffnen (je PC, Standard an).
+	launcher        widget.Bool
+	launcherWartet  bool
+	launcherFehler  string
+	launcherGemerkt merker[bool]
 
 	// Notfallkopie: Haken und Knopf „Ordner öffnen“.
 	notfall        widget.Bool
@@ -135,6 +145,21 @@ func (v *hostenAnsicht) layout(gtx layout.Context, u *oberflaeche, s schnappschu
 	}
 	if !v.autoWartet {
 		v.auto.Value, _ = v.autoGemerkt.gilt(z.Autostart, gtx.Now, s.runde)
+	}
+	if !v.launcherWartet {
+		v.launcher.Value, _ = v.launcherGemerkt.gilt(!z.LauncherAus, gtx.Now, s.runde)
+	}
+	if v.launcher.Update(gtx) && !v.launcherWartet {
+		an, jetzt, runde := v.launcher.Value, gtx.Now, s.runde
+		v.launcherWartet, v.launcherFehler = true, ""
+		u.d.aktion("launcher", map[string]bool{"an": an}, func(err error) {
+			v.launcherWartet = false
+			if err != nil {
+				v.launcherFehler = err.Error()
+				return
+			}
+			v.launcherGemerkt.setze(an, jetzt, runde)
+		})
 	}
 
 	if !v.notfallWartet {
@@ -217,8 +242,8 @@ func (v *hostenAnsicht) layout(gtx layout.Context, u *oberflaeche, s schnappschu
 	}
 	if v.speichern.Clicked(gtx) && geaendert && !v.wartet {
 		p, jetzt, runde := speicherProfil(v.form, z.Profil, v.dauerGeaendert), gtx.Now, s.runde
-		v.wartet, v.fehler = true, ""
-		u.d.aktion("profil", p, func(err error) {
+		v.wartet, v.fehler, v.rueckmeldung = true, "", ""
+		u.d.aktionMitText("profil", p, func(hinweis string, err error) {
 			v.wartet = false
 			if err != nil {
 				v.fehler = err.Error()
@@ -227,14 +252,15 @@ func (v *hostenAnsicht) layout(gtx layout.Context, u *oberflaeche, s schnappschu
 			v.basis = p
 			v.dauerGeaendert = false
 			v.gespeichert.setze(p, jetzt, runde)
-			u.zeige("info", "Leistungsprofil gespeichert.", time.Now())
+			v.rueckmeldung = hinweis
+			u.zeige("info", cmp.Or(hinweis, "Leistungsprofil gespeichert."), time.Now())
 		})
 	}
 
 	var teile []layout.Widget
 	if z.Hosting {
 		teile = append(teile, func(gtx layout.Context) layout.Dimensions {
-			return t.meldung(gtx, meldungInfo, "Du hostest gerade", "Änderungen gelten ab dem nächsten Serverstart.")
+			return t.meldung(gtx, meldungInfo, "Du hostest gerade", "Sicht- und Simulationsweite gelten sofort nach dem Speichern, alles andere ab dem nächsten Serverstart.")
 		})
 	}
 	teile = append(teile, func(gtx layout.Context) layout.Dimensions {
@@ -274,6 +300,13 @@ func (v *hostenAnsicht) profilKarte(gtx layout.Context, u *oberflaeche, z *fenst
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return einstellung(gtx, t, "Simulationsweite", chunks(v.form.SimulationDistance),
 					"Wie weit um Spieler herum die Welt lebt: Tiere, Pflanzen, Redstone.", &v.sim, !v.wartet)
+			}),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				w := weitenWarnung(z.Hosting)
+				if w == "" {
+					return layout.Dimensions{}
+				}
+				return layout.Inset{Top: 8}.Layout(gtx, t.leise(w))
 			}),
 			layout.Rigid(layout.Spacer{Height: 18}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return t.trenner(gtx) }),
@@ -323,8 +356,10 @@ func (v *hostenAnsicht) profilKarte(gtx layout.Context, u *oberflaeche, z *fenst
 						switch {
 						case v.fehler != "":
 							return t.farbig(v.fehler, t.f.fehler)(gtx)
+						case v.rueckmeldung != "" && !geaendert:
+							return t.leise(v.rueckmeldung)(gtx)
 						case serverGeaendert(v.form, v.basis):
-							return t.leise("Gilt ab dem nächsten Serverstart.")(gtx)
+							return t.leise(startHinweis(v.form, v.basis, z.Hosting))(gtx)
 						}
 						return layout.Dimensions{}
 					}),
@@ -352,6 +387,41 @@ func serverGeaendert(a, b api.Profile) bool {
 	return a != b
 }
 
+// weitenGeaendert: Sicht- oder Simulationsweite unterscheiden sich.
+func weitenGeaendert(a, b api.Profile) bool {
+	return a.ViewDistance != b.ViewDistance || a.SimulationDistance != b.SimulationDistance
+}
+
+// startHinweis ist die Zeile neben „Speichern“: Beim Hosten gelten Sicht- und
+// Simulationsweite sofort (die App stellt den laufenden Server um), alles
+// andere erst beim nächsten Serverstart. Leer: nichts zu sagen.
+func startHinweis(form, basis api.Profile, hostet bool) string {
+	if !serverGeaendert(form, basis) {
+		return ""
+	}
+	ohneWeiten := func(p api.Profile) api.Profile {
+		p.ViewDistance, p.SimulationDistance = 0, 0
+		return p
+	}
+	rest := serverGeaendert(ohneWeiten(form), ohneWeiten(basis))
+	switch {
+	case !hostet || !weitenGeaendert(form, basis):
+		return "Gilt ab dem nächsten Serverstart."
+	case rest:
+		return "Weiten gelten sofort, der Rest ab dem nächsten Serverstart."
+	}
+	return "Gilt sofort beim Speichern."
+}
+
+// weitenWarnung steht neben den Weiten-Reglern, solange dieser PC hostet
+// (dann wirken sie auf den laufenden Server).
+func weitenWarnung(hostet bool) string {
+	if !hostet {
+		return ""
+	}
+	return "Höhere Weiten belasten diesen PC sofort stärker."
+}
+
 func (v *hostenAnsicht) windowsKarte(gtx layout.Context, u *oberflaeche) layout.Dimensions {
 	t := u.th
 	return t.karteAbstand(gtx, 20, func(gtx layout.Context) layout.Dimensions {
@@ -366,6 +436,18 @@ func (v *hostenAnsicht) windowsKarte(gtx layout.Context, u *oberflaeche) layout.
 					return layout.Dimensions{}
 				}
 				return layout.Inset{Top: 8}.Layout(gtx, t.farbig(v.autoFehler, t.f.fehler))
+			}),
+			layout.Rigid(layout.Spacer{Height: 16}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return schalterZeile(gtx, t, "Minecraft-Launcher beim Klick öffnen",
+					"Beim Hosten und Mitspielen öffnet wanderwelt den Minecraft-Launcher. Ist das aus, öffnest du ihn selbst und wählst das Profil wanderwelt; das Profil legt wanderwelt trotzdem an. Gilt für diesen PC.",
+					&v.launcher, !v.launcherWartet)
+			}),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				if v.launcherFehler == "" {
+					return layout.Dimensions{}
+				}
+				return layout.Inset{Top: 8}.Layout(gtx, t.farbig(v.launcherFehler, t.f.fehler))
 			}),
 		)
 	})

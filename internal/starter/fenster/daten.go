@@ -605,6 +605,41 @@ func (d *daten) aktion(name string, body any, fertig func(error)) {
 	}()
 }
 
+// antwortQuelle ist die Fähigkeit der Quelle, die JSON-Antwort einer Aktion
+// zu lesen (*fensterapi.Client kann es; ältere Quellen und Test-Quellen
+// müssen es nicht).
+type antwortQuelle interface {
+	AktionAntwort(ctx context.Context, name string, body, out any) error
+}
+
+// aktionMitText schickt eine Aktion wie aktion und gibt zusätzlich den
+// optionalen Text „hinweis“ aus der Antwort der Instanz mit (leer, wenn es
+// keinen gibt oder die Quelle Antworten nicht lesen kann).
+func (d *daten) aktionMitText(name string, body any, fertig func(hinweis string, err error)) {
+	d.mu.Lock()
+	c := d.c
+	d.mu.Unlock()
+	if c == nil {
+		d.auftrag(func() { fertig("", fensterapi.ErrLaeuftNicht) })
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), aktionsFrist)
+		var err error
+		var antwort struct {
+			Hinweis string `json:"hinweis"`
+		}
+		if aq, ok := c.(antwortQuelle); ok {
+			err = aq.AktionAntwort(ctx, name, body, &antwort)
+		} else {
+			err = c.Aktion(ctx, name, body)
+		}
+		cancel()
+		d.auftrag(func() { fertig(antwort.Hinweis, err) })
+		d.wecken()
+	}()
+}
+
 // versionPruefen vergleicht die Version der Instanz mit der eigenen. Bei
 // einem Unterschied (beide nicht leer) startet es das Fenster neu, aber
 // nur einmal je Prozess und nur, wenn die installierte exe schon die Version

@@ -583,9 +583,11 @@ func (s *Server) statusFor(viewer string) api.Status {
 	st.Worlds, st.RunningWorld = s.worldList(running), running
 	if info, ok := s.lm.Info(); ok {
 		st.Host = s.hostFor(info.Host, viewer, false)
-		// Ein Zuschlag nur zum Hochladen hat keinen Server: nie bereit.
-		st.HostReady = info.Ready && !info.UploadOnly
+		// Ein Zuschlag nur zum Hochladen hat keinen Server: nie bereit. Ein Host,
+		// der gerade beendet, ist es auch nicht mehr, und er startet nichts.
+		st.HostReady = info.Ready && !info.UploadOnly && !info.Ending
 		st.HostUploading = info.UploadOnly
+		st.HostEnding = info.Ending && !info.UploadOnly
 	}
 	st.DiscordChannel = s.benach != nil
 	return st
@@ -1043,12 +1045,14 @@ func (s *Server) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.lm.Report(req.LeaseID, req.Players, req.Ready)
+	s.lm.SetEnding(req.LeaseID, req.Ending)
 	s.statsSample(req.LeaseID, id.member.Email, req.Players)
 	// Ältere Starter lesen den Körper nicht; sie prüfen nur auf 2xx.
 	resp := api.HeartbeatResponse{
 		Restore:        s.restoreNotice(),
 		Maintenance:    s.wartungNotice(),
 		MembersVersion: s.membersVersion.Load(),
+		EndingOK:       true,
 	}
 	if h := s.ho.Load(); h != nil && h.oldLease == req.LeaseID {
 		resp.Handover = s.handoverState(h, true, id.member.Email)

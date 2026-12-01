@@ -3,6 +3,7 @@ package fenster
 import (
 	"cmp"
 	"image"
+	"image/color"
 	"io"
 	"strings"
 	"time"
@@ -225,7 +226,7 @@ func beendenFrage(z *fensterapi.Zustand, uebergabe bool) string {
 	q := "Du hostest gerade. Der Server wird gestoppt, der Stand hochgeladen und der Zuschlag freigegeben."
 	if z.Status != nil && len(z.Status.Players) > 0 {
 		q = "Du hostest gerade, online sind: " + strings.Join(z.Status.Players, ", ") +
-			".\n\nDer Server stoppt dann für alle. Wer weiterspielen will, klickt danach „Spielen“ und wird neuer Host."
+			".\n\nDer Server stoppt dann für alle. Wer weiterspielen will, klickt danach „Hosten starten“ und wird neuer Host."
 		if uebergabe {
 			q = "Du hostest gerade, online sind: " + strings.Join(z.Status.Players, ", ") +
 				".\n\n" + fensterapi.UebergabeFrage
@@ -233,7 +234,7 @@ func beendenFrage(z *fensterapi.Zustand, uebergabe bool) string {
 	}
 	if z.Profil.Dauerbetrieb {
 		q += "\n\nDauerbetrieb ist an: Er pausiert danach – dieser PC hostet erst wieder von selbst, " +
-			"wenn du „Spielen“ klickst oder wanderwelt neu startest."
+			"wenn du „Hosten starten“ klickst oder wanderwelt neu startest."
 	}
 	return q + "\n\nJetzt beenden?"
 }
@@ -258,42 +259,88 @@ func restore(z *fensterapi.Zustand) *api.RestoreNotice {
 	return z.Status.RestorePending
 }
 
-// hostKarte: wer hostet, Knopf, Fortschritt.
-func (v *startAnsicht) hostKarte(gtx layout.Context, u *oberflaeche, z *fensterapi.Zustand, beendbar bool) layout.Dimensions {
-	t := u.th
-	st := z.Status
+// hostArt ist die Farbe der Zeile unter dem Host-Namen.
+type hostArt int
 
-	name, zeile, farbe := "", "", t.f.leise
+const (
+	hostLeise hostArt = iota
+	hostFehler
+	hostWarn
+	hostAkzent
+)
+
+// uebergabeLaeuft: Eine Übergabe ist im Gang (nicht: gescheitert).
+func uebergabeLaeuft(h *api.HandoverState) bool {
+	if h == nil {
+		return false
+	}
+	switch h.State {
+	case api.HandoverPreparing, api.HandoverStarting, api.HandoverReady:
+		return true
+	}
+	return false
+}
+
+// hostText ist der Inhalt der Karte „HOST“: Name und Zeile darunter.
+func hostText(z *fensterapi.Zustand) (name, zeile string, art hostArt) {
+	st := z.Status
+	name, art = "", hostLeise
 	switch {
 	case st == nil && z.StatusErr != "":
-		name, zeile, farbe = "Koordinator nicht erreichbar", z.StatusErr, t.f.fehler
+		name, zeile, art = "Koordinator nicht erreichbar", z.StatusErr, hostFehler
 	case st == nil:
 		name, zeile = "…", "Status wird geladen"
+	case uebergabeLaeuft(st.Handover):
+		// Der alte Host gibt gerade ab: Er ist es nicht mehr (sein Server
+		// stoppt, der Zuschlag geht gleich über). Gescheitert zählt nicht – dann
+		// hostet er weiter.
+		name, zeile, art = cmp.Or(st.Handover.To.MinecraftName, "ein Mitspieler"), "übernimmt gerade das Hosten", hostWarn
+		if st.Handover.State == api.HandoverReady {
+			zeile += " – die Spieler wechseln …"
+		} else {
+			zeile += " …"
+		}
 	case st.Host == nil:
-		name, zeile = "Niemand hostet gerade", "Wer als Erstes „Spielen“ klickt, hostet die Welt auf seinem PC."
+		name, zeile = "Niemand hostet gerade", "Wer als Erstes „Hosten starten“ klickt, hostet die Welt auf seinem PC."
 	default:
 		// Keine E-Mail: Die zeigt nur der Reiter Mitglieder (Admins).
 		name = cmp.Or(st.Host.MinecraftName, "jemand ohne Minecraft-Namen")
 		switch {
 		case st.HostUploading:
-			zeile, farbe = "lädt gerade einen Stand hoch", t.f.warn
+			zeile, art = "lädt gerade einen Stand hoch", hostWarn
+		case st.HostEnding || z.HostBeendet && st.Host.IstIch(z.Me):
+			// Der Zuschlag gehört ihm noch, bis der Schluss-Stand oben ist, aber
+			// er startet nichts. Die zweite Bedingung ist der eigene PC: Er weiß
+			// es sofort, auch vor dem nächsten Statusabruf und bei einem älteren
+			// Koordinator, der es nicht meldet.
+			zeile, art = fensterapi.HostBeendetText, hostWarn
 		case !st.HostReady:
-			zeile, farbe = "startet die Welt …", t.f.warn
+			zeile, art = "startet die Welt …", hostWarn
 		default:
-			zeile, farbe = "Server läuft", t.f.akzent
+			zeile, art = "Server läuft", hostAkzent
 		}
 		if z.Hosting {
 			zeile += " · auf diesem PC"
 		}
 	}
+	return name, zeile, art
+}
+
+// hostKarte: wer hostet, Knopf, Fortschritt.
+func (v *startAnsicht) hostKarte(gtx layout.Context, u *oberflaeche, z *fensterapi.Zustand, beendbar bool) layout.Dimensions {
+	t := u.th
+	st := z.Status
+
+	name, zeile, art := hostText(z)
+	farbe := map[hostArt]color.NRGBA{hostLeise: t.f.leise, hostFehler: t.f.fehler, hostWarn: t.f.warn, hostAkzent: t.f.akzent}[art]
 
 	knopf := func(gtx layout.Context) layout.Dimensions {
 		if beendbar {
 			label, _ := fensterapi.BeendenText(z.Hosting)
 			return t.grosserKnopf(gtx, &v.beenden, label, knopfNeben, !v.wartet)
 		}
-		frei := !v.wartet && (z.Busy == "" || z.Hosting || z.Busy == fensterapi.FortsetzenBusy)
-		return t.grosserKnopf(gtx, &v.spielen, "Spielen", knopfHaupt, frei)
+		label, frei := spielenKnopf(z, v.wartet)
+		return t.grosserKnopf(gtx, &v.spielen, label, knopfHaupt, frei)
 	}
 
 	fortschritt := z.Busy != "" || z.Detail != ""

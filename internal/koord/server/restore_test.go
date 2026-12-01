@@ -543,10 +543,12 @@ func TestHeartbeatOldClient(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "application/json" || !json.Valid(body) {
 		t.Fatalf("Antwort %d %q: %q", resp.StatusCode, resp.Header.Get("Content-Type"), body)
 	}
-	// Ohne Zurückholen steht nur die Mitglieder-Version darin.
+	// Ohne Zurückholen stehen nur die Mitglieder-Version und die Angabe darin,
+	// dass der Koordinator „ending“ kennt (ending_ok, nur zum Lesen für neue
+	// Starter; alte Starter überlesen unbekannte Felder der Antwort).
 	var fields map[string]any
-	if err := json.Unmarshal(body, &fields); err != nil || len(fields) != 1 || fields["members_version"] == nil {
-		t.Fatalf("ohne Zurückholen erwartet nur members_version: %q (%v)", body, err)
+	if err := json.Unmarshal(body, &fields); err != nil || len(fields) != 2 || fields["members_version"] == nil || fields["ending_ok"] != true {
+		t.Fatalf("ohne Zurückholen erwartet nur members_version und ending_ok: %q (%v)", body, err)
 	}
 }
 

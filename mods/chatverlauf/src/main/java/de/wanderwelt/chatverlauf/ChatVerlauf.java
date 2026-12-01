@@ -1,6 +1,7 @@
 package de.wanderwelt.chatverlauf;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
@@ -8,6 +9,7 @@ import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -48,7 +50,8 @@ import java.util.Optional;
  *       Darstellung wie Spieler-Chat ({@code <Name> Text}), aber ohne Signatur – nicht meldbar,
  *       im Client als Servernachricht markiert.
  * </ul>
- * Keine Netzwerkzugriffe, keine Befehle, keine Mixins.
+ * Dazu der Befehl {@code /wanderwelt weiten <sicht> <simulation>} (nur Stufe 4/Konsole), mit dem der
+ * Starter die Weiten des laufenden Servers ändert. Keine Netzwerkzugriffe, keine Mixins.
  */
 public final class ChatVerlauf implements ModInitializer {
 	public static final Logger LOGGER = LoggerFactory.getLogger("wanderwelt-chatverlauf");
@@ -103,6 +106,23 @@ public final class ChatVerlauf implements ModInitializer {
 		});
 
 		ServerPlayConnectionEvents.JOIN.register(this::replay);
+
+		// Nur Stufe 4 (Konsole/RCON; Spieler und niedrigere OPs sehen den Befehl nicht). Wie die
+		// Sichtweiten-Änderung des integrierten Servers: PlayerList sendet den Clients die neue
+		// Weite sofort und stellt die Chunk-Quellen aller Welten um. server.properties bleibt
+		// unberührt; das schreibt der Starter beim nächsten Start aus dem Leistungsprofil.
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) ->
+				WeitenBefehl.registriere(dispatcher,
+						Commands.hasPermission(Commands.LEVEL_OWNERS),
+						(src, sicht, simulation) -> {
+							var liste = src.getServer().getPlayerList();
+							liste.setViewDistance(sicht);
+							liste.setSimulationDistance(simulation);
+							LOGGER.info("[chatverlauf] Weiten gesetzt: Sicht {}, Simulation {}",
+									liste.getViewDistance(), liste.getSimulationDistance());
+							return new int[] {liste.getViewDistance(), liste.getSimulationDistance()};
+						},
+						(src, text) -> src.sendSuccess(() -> Component.literal(text), true)));
 	}
 
 	private void start(MinecraftServer server) {

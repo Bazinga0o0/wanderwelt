@@ -638,7 +638,7 @@ func (s *Server) pickReplPortLocked(mainLease int64) int {
 func kandidatGrund(gemeldet int, veraltet, nichtImSpiel, keineUebernahme, spieler []string) string {
 	var teile []string
 	if gemeldet == 0 {
-		teile = append(teile, "kein PC hat sich als übernahmebereit gemeldet (läuft wanderwelt bei den Mitspielern, und stehen sie auf „Spielen“?)")
+		teile = append(teile, "kein PC hat sich als übernahmebereit gemeldet (läuft wanderwelt bei den Mitspielern, und stehen sie auf „Mitspielen“?)")
 	} else {
 		teile = append(teile, fmt.Sprintf("%d PC gemeldet", gemeldet))
 	}

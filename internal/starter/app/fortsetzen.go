@@ -242,7 +242,7 @@ func (a *App) fortZustand() *fensterapi.Fortsetzen {
 // fortAbbrechen: „Fortsetzen abbrechen“ (Tray, Fenster).
 func (a *App) fortAbbrechen() {
 	if a.fortVerwerfen("vom Nutzer abgebrochen") {
-		go notify("Okay, wanderwelt setzt das Hosten nach der Wartung nicht fort. Mit „Spielen“ geht es jederzeit.")
+		go notify("Okay, wanderwelt setzt das Hosten nach der Wartung nicht fort. Mit „Hosten starten“ geht es jederzeit.")
 	}
 }
 

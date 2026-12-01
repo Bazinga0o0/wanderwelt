@@ -206,3 +206,27 @@ func TestBeendenText(t *testing.T) {
 		t.Errorf("Mitspieler: %q / %q", label, hinweis)
 	}
 }
+
+// Hostet niemand (oder der Status ist noch unbekannt), startet der Knopf das
+// Hosten; hostet jemand, heißt er „Mitspielen“ (Tray und Fenster nehmen
+// dieselben Texte).
+func TestSpielenText(t *testing.T) {
+	cases := []struct {
+		name string
+		st   *api.Status
+		want string
+	}{
+		{"Status unbekannt", nil, "Hosten starten"},
+		{"niemand hostet", &api.Status{}, "Hosten starten"},
+		{"jemand hostet", &api.Status{Host: &api.HostInfo{MinecraftName: "Mara"}}, "Mitspielen"},
+	}
+	for _, c := range cases {
+		label, hinweis := SpielenText(c.st)
+		if label != c.want || hinweis == "" {
+			t.Errorf("%s: %q / %q, want %q mit Hinweis", c.name, label, hinweis, c.want)
+		}
+	}
+	if HostenStartenLabel != "Hosten starten" || MitspielenLabel != "Mitspielen" {
+		t.Errorf("Konstanten: %q, %q", HostenStartenLabel, MitspielenLabel)
+	}
+}

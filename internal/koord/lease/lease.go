@@ -106,6 +106,10 @@ type Info struct {
 	// Ready: Das letzte Lebenszeichen meldete einen laufenden, erreichbaren
 	// Server und ist jünger als ReadyMaxAge. Nur im Speicher.
 	Ready bool
+	// Ending: Der Host meldete im letzten Lebenszeichen, dass er sein Hosten
+	// beendet (Server stoppt, Schluss-Stand); er hält den Zuschlag noch bis
+	// zur Rückgabe. Nur im Speicher.
+	Ending bool
 	// LastBeat: Zeit des letzten Lebenszeichens (Zuschlag ohne Lebenszeichen
 	// seit der Vergabe: die Vergabe), aus dem Ablauf berechnet.
 	LastBeat time.Time
@@ -122,6 +126,7 @@ type Manager struct {
 	players []string  // nur im Speicher; kommt mit jedem Lebenszeichen neu
 	ready   bool      // nur im Speicher; kommt mit jedem Lebenszeichen neu
 	readyAt time.Time // nur im Speicher; Zeit des Lebenszeichens zu ready
+	ending  bool      // nur im Speicher; kommt mit jedem Lebenszeichen neu (SetEnding)
 
 	// Dasselbe für den wartenden Zuschlag (Incoming); mit Promote gehen die
 	// Werte auf den Haupt-Zuschlag über.
@@ -329,7 +334,7 @@ func (m *Manager) grantLocked(c Candidate, uploadOnly bool) (*hostState, error) 
 		return nil, err
 	}
 	m.st = next
-	m.players, m.ready = nil, false
+	m.players, m.ready, m.ending = nil, false, false
 	return h, nil
 }
 
@@ -413,6 +418,7 @@ func (m *Manager) Promote() (bool, error) {
 	}
 	m.st = next
 	m.players, m.ready, m.readyAt = m.inPlayers, m.inReady, m.inReadyAt
+	m.ending = false
 	m.inPlayers, m.inReady = nil, false
 	return true, nil
 }
@@ -466,7 +472,7 @@ func (m *Manager) Release(leaseID int64, machineID string) error {
 	}
 	m.st = next
 	if main {
-		m.players, m.ready = nil, false
+		m.players, m.ready, m.ending = nil, false, false
 	} else {
 		m.inPlayers, m.inReady = nil, false
 	}
@@ -502,7 +508,7 @@ func (m *Manager) Info() (Info, bool) {
 		return Info{}, false
 	}
 	ready := m.ready && m.clk.Now().Sub(m.readyAt) < ReadyMaxAge
-	return Info{Host: h.info(), LeaseID: h.LeaseID, AccountID: h.AccountID, World: h.World, UploadOnly: h.UploadOnly, Ready: ready,
+	return Info{Host: h.info(), LeaseID: h.LeaseID, AccountID: h.AccountID, World: h.World, UploadOnly: h.UploadOnly, Ready: ready, Ending: m.ending,
 		LastBeat: h.ExpiresAt.Add(-LeaseTTL)}, true
 }
 
@@ -524,7 +530,7 @@ func (m *Manager) Expire() (expired bool, accountID int64) {
 	next := state{LastLeaseID: m.st.LastLeaseID, Host: m.st.Host, Incoming: m.st.Incoming}
 	if hostGone {
 		next.Host = nil
-		m.players, m.ready = nil, false
+		m.players, m.ready, m.ending = nil, false, false
 	}
 	if inGone {
 		next.Incoming = nil
@@ -555,6 +561,18 @@ func (m *Manager) Report(leaseID int64, players []string, ready bool) {
 	} else if h := m.validIncomingLocked(); h != nil && h.LeaseID == leaseID {
 		m.inPlayers = append([]string(nil), players...)
 		m.inReady, m.inReadyAt = ready, m.clk.Now()
+	}
+}
+
+// SetEnding merkt sich aus dem Lebenszeichen des gültigen Haupt-Zuschlags
+// leaseID, ob der Host sein Hosten beendet (Info.Ending); für jeden anderen
+// Zuschlag tut es nichts. Ein späteres Lebenszeichen ohne ending nimmt es
+// zurück (älterer Starter); mit Rückgabe, Ablauf und neuem Zuschlag ist es weg.
+func (m *Manager) SetEnding(leaseID int64, ending bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if h := m.validLocked(); h != nil && h.LeaseID == leaseID {
+		m.ending = ending
 	}
 }
 

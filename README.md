@@ -20,9 +20,9 @@ make test
 ## Für Mitspieler
 
 wanderwelt hält eine gemeinsame Minecraft-Welt für die Gruppe bereit. Wer
-spielen will, klickt auf „Spielen“: Hostet gerade jemand, verbindest du
-dich mit ihm; sonst wird dein PC der Host, und die anderen verbinden sich
-mit dir.
+spielen will, klickt auf „Hosten starten“ (solange niemand hostet; dein PC
+wird der Host, die anderen verbinden sich mit dir) oder auf „Mitspielen“
+(hostet gerade jemand; du verbindest dich mit ihm).
 
 Du brauchst:
 
@@ -63,10 +63,14 @@ ausgepackte wanderwelt.exe kannst du löschen.
 Spielen:
 
 - Desktop-Verknüpfung „wanderwelt – Spielen“ oder Rechtsklick auf das
-  Symbol und „Spielen“. wanderwelt öffnet den Minecraft-Launcher und sagt
-  in einem Hinweis, mit welcher Adresse du dich verbindest. Im Launcher das
-  Profil „wanderwelt“ wählen. War der Launcher schon offen, ihn einmal neu
-  starten, damit er das Profil sieht.
+  Symbol und „Hosten starten“ bzw. „Mitspielen“. wanderwelt öffnet den
+  Minecraft-Launcher und sagt in einem Hinweis, mit welcher Adresse du dich
+  verbindest. Im Launcher das Profil „wanderwelt“ wählen. War der Launcher
+  schon offen, ihn einmal neu starten, damit er das Profil sieht. Willst du
+  den Launcher selbst öffnen, schaltest du im Fenster (Reiter Hosten, neben
+  „Mit Windows starten“) „Minecraft-Launcher beim Klick öffnen“ aus; das
+  Profil legt wanderwelt trotzdem an. Die Einstellung gilt für diesen PC
+  (`einstellungen.json` im Datenordner), nicht je Gruppe.
 - Bist du der Host, läuft der Server auf deinem PC. „Spiel für mich
   beenden“ (Fenster oder Menü) beendet dein Spiel: Sind andere online, fragt
   wanderwelt, ob die Welt an einen Mitspieler-PC übergeben werden soll. Dann
@@ -98,7 +102,8 @@ nicht“ mit dem Knopf „Starten“. Schließt du das Fenster, belegt es keinen
 Speicher mehr; wanderwelt läuft im Infobereich weiter.
 
 - **Start**: wer gerade hostet und wer online ist, die Adresse zum Verbinden
-  (Kopieren-Knopf), „Spielen“ bzw. „Spiel für mich beenden“, letzter und
+  (Kopieren-Knopf), „Hosten starten“, „Mitspielen“ bzw. „Spiel für mich
+  beenden“, letzter und
   nächster Stand, Fortschritt laufender Vorgänge und Hinweise.
 - **Welt**: die Stände der aktiven Welt und der archivierten Welten (die
   Archive sind eingeklappt): Zeit, Host, Größe, wer damals online war. Mit
@@ -106,7 +111,8 @@ Speicher mehr; wanderwelt läuft im Infobereich weiter.
   Gruppenwelt. Admins sehen bei jedem Stand „Zurückholen“ und das
   Speicherbudget („Budget ändern“).
 - **Hosten**: Arbeitsspeicher und Sichtweite des Servers auf diesem PC, C2ME,
-  Autostart mit Windows, Dauerbetrieb und „Darf das Hosten übernehmen“, dazu
+  Autostart mit Windows, „Minecraft-Launcher beim Klick öffnen“, Dauerbetrieb
+  und „Darf das Hosten übernehmen“, dazu
   die Schalter der [Benachrichtigungen](#benachrichtigungen). Die
   Leistungswerte gelten ab dem nächsten Serverstart; „Darf das Hosten
   übernehmen“ gilt sofort, auch während du mitspielst.
@@ -565,7 +571,7 @@ Aufrufe:
 | Aufruf | Wirkung |
 |---|---|
 | `wanderwelt.exe` | nicht eingerichtet: Installation; sonst Tray (läuft schon einer: Hinweis, Ende – außer es ist eine neue Version, siehe „Starter aktualisieren“) |
-| `wanderwelt.exe play` | „Spielen“ in der laufenden Instanz; läuft keine, startet sie und spielt (Desktop-Verknüpfung „wanderwelt – Spielen“) |
+| `wanderwelt.exe play` | „Hosten starten“ bzw. „Mitspielen“ in der laufenden Instanz; läuft keine, startet sie und spielt (Desktop-Verknüpfung „wanderwelt – Spielen“) |
 | `wanderwelt.exe import [-ja] [-ohne-spielerdatei] <weltordner>` | wie „Welt übernehmen …“ ohne Dialoge; ohne `-ja` nur Prüfung (Exit 3); läuft der Tray, übernimmt er die Welt (Übergabe über die Steuerung, Ergebnis im Tray) |
 | `wanderwelt.exe fenster` | öffnet das Fenster (siehe „Fenster“); läuft keine Instanz, zeigt es „wanderwelt läuft nicht“ mit Knopf „Starten“ |
 | `wanderwelt.exe version` | Version |
@@ -702,18 +708,19 @@ er als `dauerbetrieb: true` in `profil.yaml` (von Hand geändert, gilt er nach
 spätestens einer Minute). Standard ist aus. Dann:
 
 - hostet der PC von selbst, sobald niemand hostet: gleich nach dem Start des
-  Starters und danach jede Minute, auf demselben Weg wie „Spielen“ (nur ohne
+  Starters und danach jede Minute, auf demselben Weg wie „Hosten starten“ (nur ohne
   Launcher). Hostet schon ein anderer PC oder läuft gerade eine Aktion,
-  passiert nichts, auch kein Hinweis. Klickt jemand „Spielen“, während das
+  passiert nichts, auch kein Hinweis. Klickt jemand „Hosten starten“ oder
+  „Mitspielen“, während das
   automatische Hosten läuft, wird es zu gewöhnlichem Spielen (mit Launcher).
 - endet seine Sitzung nicht mangels Spielern (gilt auch, wenn er über
-  „Spielen“ Host wurde). Ein Zwischenstand kommt nur, wenn seit dem letzten
+  „Hosten starten“ Host wurde). Ein Zwischenstand kommt nur, wenn seit dem letzten
   Stand jemand online war, sonst steht im Log
   `host: Dauerbetrieb – seit dem letzten Stand war niemand online, Zwischenstand übersprungen`;
   so verdrängen leere Stände nicht die aufbewahrten.
 - endet sie wie sonst beim Beenden des Starters, Abmelden/Herunterfahren,
   Fencing oder „Spiel für mich beenden“. „Spiel für mich beenden“ pausiert
-  den Dauerbetrieb bis zum nächsten „Spielen“ oder Neustart des Starters.
+  den Dauerbetrieb bis zum nächsten „Hosten starten“ oder Neustart des Starters.
   Fährt Windows herunter, während das automatische Hosten gerade startet,
   hält der Starter das Herunterfahren auf, bricht ab bzw. beendet sauber.
 - Scheitert das Hosten wiederholt, wartet der Dauerbetrieb nach jedem
@@ -891,7 +898,7 @@ wanderwelt-koordinator wartung ende
   fehlt er (ältere Starter), gilt er neutral als 0,5; kein Mindestwert für den Ping); er holt den Stand und hostet wie sonst, die anderen bekommen den
   Beitrittshinweis (ohne den Launcher von selbst zu öffnen). Es entfällt,
   wenn schon jemand hostet, die Wartung wieder läuft, der Nutzer „Fortsetzen
-  abbrechen“ (Tray, Reiter Start), „Spielen“ oder „Nicht mehr mitspielen“
+  abbrechen“ (Tray, Reiter Start), „Hosten starten“ oder „Nicht mehr mitspielen“
   gewählt, den Starter beendet oder Minecraft geschlossen hat. Ältere Starter
   setzen nicht fort (wie bisher); Koordinator zuerst aktualisieren.
 - `sicherung <ziel>` (bei gestopptem Dienst oder in der Wartung nach „bereit“):
@@ -1618,7 +1625,7 @@ Wie es sich verhält:
   nie auf Discord.
 
 **Ausprobieren:** Mit eingetragenem Webhook und neu gestartetem Koordinator
-auf einem PC „Spielen“ klicken: Nach etwa einer Minute (Start des Servers)
+auf einem PC „Hosten starten“ klicken: Nach etwa einer Minute (Start des Servers)
 stehen im Kanal „… hostet jetzt“ und „Die Welt ist online“. Ein weiterer
 Spieler, der beitritt, erscheint nach rund 10 Sekunden. Einen Webhook kannst
 du auch ohne wanderwelt prüfen (die Adresse dabei nicht in geteilte

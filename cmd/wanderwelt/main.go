@@ -2,7 +2,7 @@
 //
 //	wanderwelt.exe            nicht eingerichtet: Installation; sonst Tray
 //	                          (eine neuere Version ersetzt die installierte Kopie)
-//	wanderwelt.exe play       „Spielen“ in der laufenden Instanz (startet sie, wenn nötig)
+//	wanderwelt.exe play       „Hosten starten“ bzw. „Mitspielen“ in der laufenden Instanz (startet sie, wenn nötig)
 //	wanderwelt.exe fenster    das wanderwelt-Fenster (startet die Instanz, wenn nötig)
 //	wanderwelt.exe import [-ja] [-ohne-spielerdatei] <weltordner>
 //	                          Einzelspieler-Welt zur Gruppenwelt machen (wie „Welt übernehmen …“)
@@ -112,7 +112,7 @@ flags:
 func usage() {
 	fmt.Fprint(os.Stderr, `Aufruf:
   wanderwelt                 einrichten bzw. im Infobereich (Tray) starten
-  wanderwelt play            „Spielen“ (in der laufenden Instanz)
+  wanderwelt play            „Hosten starten“ bzw. „Mitspielen“ (in der laufenden Instanz)
   wanderwelt fenster         das wanderwelt-Fenster öffnen
   wanderwelt import [-ja] [-ohne-spielerdatei] <weltordner>
                              Einzelspieler-Welt zur Gruppenwelt machen (nur Admin);

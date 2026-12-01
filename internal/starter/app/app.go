@@ -194,6 +194,9 @@ type App struct {
 	hostCancel context.CancelFunc
 	hostDone   chan struct{}
 	hostAddr   string
+	// hostSrv ist der Server der laufenden Host-Sitzung (nil: keine); die
+	// Live-Änderung der Weiten (weiten.go) schickt ihren Befehl dorthin.
+	hostSrv *watchedServer
 
 	joinCancel context.CancelFunc // beobachtet als Mitspieler den Host (watchJoin)
 	joinSeq    int

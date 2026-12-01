@@ -48,6 +48,10 @@ func TestHandprobeAttrappe(t *testing.T) {
 			var b struct{ An bool }
 			json.Unmarshal(body, &b)
 			z.Autostart = b.An
+		case "launcher":
+			var b struct{ An bool }
+			json.Unmarshal(body, &b)
+			z.LauncherAus = !b.An
 		case "rolle":
 			var r rolleAuftrag
 			json.Unmarshal(body, &r)
