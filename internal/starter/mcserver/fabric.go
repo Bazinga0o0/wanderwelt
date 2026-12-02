@@ -154,6 +154,10 @@ func (f *fabric) Prepare(ctx context.Context, in PrepareInput) error {
 		log.Printf("mcserver: Chat-Einstellung nicht eingetragen, der Server startet trotzdem: %v", err)
 	}
 
+	// Wanderwelt-Welt-ID im Weltordner (nur anlegen, wenn sie fehlt; nie überschreiben).
+	// Fehler halten den Serverstart nicht auf.
+	applyWeltID(cfg.dir, cfg.level, in.WorldID)
+
 	// server.properties schon jetzt, damit der Ordner vollständig ist; Start
 	// schreibt sie mit neuem RCON-Passwort noch einmal.
 	pw, err := randomPassword()

@@ -107,6 +107,15 @@ func startControl(handle func(action string, body []byte), fenster fensterSteuer
 		}
 	}))
 	if fenster != nil {
+		// Client-Mods: Aktionen mit Unterpfad (clientmods/plan, clientmods/anwenden).
+		mux.HandleFunc("POST /v1/clientmods/{teil}", cs.guard(func(w http.ResponseWriter, r *http.Request) {
+			body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxControlBody))
+			if err != nil {
+				http.Error(w, "Körper zu groß", http.StatusRequestEntityTooLarge)
+				return
+			}
+			fenster.aktion(w, r, "clientmods/"+r.PathValue("teil"), body)
+		}))
 		mux.HandleFunc("GET /v1/{name}", cs.guard(func(w http.ResponseWriter, r *http.Request) {
 			fenster.ansicht(w, r, r.PathValue("name"))
 		}))

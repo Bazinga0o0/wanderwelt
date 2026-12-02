@@ -273,6 +273,30 @@ type Status struct {
 	// Discord-Kanal (nur „an“; die Webhook-Adresse erfährt nie jemand).
 	// Fehlendes Feld = aus (auch bei älteren Koordinatoren).
 	DiscordChannel bool `json:"discord_channel,omitempty"`
+	// Starter: Hinweis auf die Starter-Version im Versions-Manifest des
+	// Koordinators (Selbst-Update, siehe StarterHinweis); nil: das Manifest
+	// nennt keinen Starter. Ältere Koordinatoren kennen das Feld nicht, ältere
+	// Starter ignorieren es.
+	Starter *StarterHinweis `json:"starter,omitempty"`
+}
+
+// StarterHinweis ist der Hinweis im Status auf die aktuelle Starter-Version
+// des Manifests (StarterRelease.Version und .SHA256, nichts sonst): Der
+// Starter muss nicht bis zur nächsten Prüfung (alle 6 Stunden) warten, bis er
+// von der neuen Version erfährt; er stößt das Selbst-Update gleich an. Geladen
+// wird weiterhin über das Manifest (URL, Größe, Hash wie dort), der Hinweis
+// ist nur der Anstoß. Ab: nicht vor dieser Zeit (Uhr des Koordinators/PCs);
+// Null: sofort.
+type StarterHinweis struct {
+	Version string    `json:"version"`
+	SHA256  string    `json:"sha256"`
+	Ab      time.Time `json:"ab,omitzero"`
+}
+
+// StarterSHA256 wie StarterRelease.StarterSHA256: SHA-256 als kleingeschriebenes
+// Hex ("sha256:" davor erlaubt); ok false, wenn er keiner ist.
+func (h StarterHinweis) StarterSHA256() (string, bool) {
+	return StarterRelease{SHA256: h.SHA256}.StarterSHA256()
 }
 
 // Werte von GroupInfo.You.
@@ -605,6 +629,12 @@ type Manifest struct {
 	// keine. Der Koordinator liefert den Eintrag nur aus, wenn er beim
 	// Start oder Neuladen die Datei gefunden und den Hash geprüft hat.
 	Starter *StarterRelease `json:"starter,omitempty" yaml:"starter,omitempty"`
+	// ClientMods ist der Katalog der Client-Mods (optional), siehe ClientMod.
+	// Ein Koordinator ohne diesen Abschnitt lehnt ein Manifest damit ab
+	// (unbekanntes Feld): erst den Koordinator aktualisieren, dann das
+	// Manifest. Ohne Abschnitt benutzt der Starter seinen eingebauten
+	// Katalog.
+	ClientMods []ClientMod `json:"client_mods,omitempty" yaml:"client_mods,omitempty"`
 }
 
 // StarterRelease nennt eine Release-Version des Starters (wanderwelt.exe).
@@ -617,6 +647,10 @@ type StarterRelease struct {
 	URL     string `json:"url" yaml:"url"`
 	SHA256  string `json:"sha256" yaml:"sha256"`
 	Size    int64  `json:"size,omitempty" yaml:"size,omitempty"`
+	// Ab (optional): nicht vor dieser Zeit aktualisieren (der Admin gibt ein
+	// Update etwa erst nachts frei); fehlt: sofort. Starter vor dieser
+	// Erweiterung ignorieren es und aktualisieren sich wie bisher.
+	Ab time.Time `json:"ab,omitzero" yaml:"ab,omitempty"`
 }
 
 // Artifact ist eine Datei zum Herunterladen. Hash hat die Form

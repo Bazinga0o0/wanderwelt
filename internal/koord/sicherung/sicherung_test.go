@@ -102,3 +102,22 @@ func TestAnlegenLehntUngeeigneteZieleAb(t *testing.T) {
 		t.Errorf("leeres Ziel: %v", err)
 	}
 }
+
+// Der Cache des LOD-Dienstes gehört nicht in die Sicherung (er ist aus dem
+// Speicher neu zusammensetzbar und groß).
+func TestAnlegenLasstLodCacheAus(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "data")
+	dst := filepath.Join(t.TempDir(), "sicherung")
+	schreibe(t, filepath.Join(src, "lease.json"), `{}`)
+	schreibe(t, filepath.Join(src, "lod-cache", "ab.mca"), "region")
+	res, err := Anlegen(src, dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Kopiert != 1 {
+		t.Fatalf("Ergebnis %+v, erwartet nur lease.json", res)
+	}
+	if _, err := os.Stat(filepath.Join(dst, "lod-cache")); err == nil {
+		t.Error("lod-cache gesichert")
+	}
+}

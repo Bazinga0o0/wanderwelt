@@ -20,6 +20,23 @@ package app
 // in selfUpdateRetry. Fehler: weiterlaufen mit der alten Version, Log, höchstens
 // ein Hinweis pro Tag; der Hinweis „aktualisiert sich“ kommt einmal pro
 // Version.
+//
+// Sofort-Hinweis: Der Koordinator hängt an jeden Status (api.Status.Starter)
+// Version und SHA-256 des Manifest-Eintrags starter. Beim Status-Abruf
+// (statusLoop, alle 30 s, ohne eigene Anfrage) vergleicht der Starter
+// beides mit seinem Stand (selfUpdateHint) und stößt, wenn die Version neuer
+// ist, gleich dieselbe Prüfung an (selfUpdate), statt bis zur nächsten
+// nach höchstens 6 Stunden zu warten. Danach läuft alles wie oben: Manifest
+// holen, laden und Hash prüfen (auch wenn der PC gerade hostet – das Laden
+// kommt vor dem Warten, das Update ist so „vorgemerkt“ und die Datei liegt
+// bereit), warten, bis der PC frei ist, Hash noch einmal prüfen, übergeben.
+// Eine Sperre (su.running) lässt nie zwei Prüfungen gleichzeitig laufen, auch
+// nicht Schleife und Hinweis; je Prozess stößt derselbe gemeldete Stand
+// (SHA-256) höchstens einmal an (su.hintSum), der 24-Stunden-Merker in
+// zustand.json gilt unverändert. Ab (Manifest und Hinweis, optional): vor
+// dieser Zeit tut der Starter nichts (kein Laden); danach stößt der
+// nächste Status-Abruf an. Gelingt der Anstoß nicht (Netz), holt die
+// Schleife es spätestens nach 6 Stunden nach.
 
 import (
 	"context"
@@ -85,6 +102,11 @@ var (
 type selfUpdateState struct {
 	mu     sync.Mutex
 	logged map[string]string // Schlüssel → zuletzt geloggte Meldung (logOnce)
+	// running: Eine Prüfung (selfUpdate) läuft; es läuft nie eine zweite.
+	running bool
+	// hintSum: SHA-256 des Stands, für den ein Hinweis aus dem Status schon
+	// eine Prüfung angestoßen hat (einmal je Stand und Prozess).
+	hintSum string
 }
 
 // updateState ist Home()/update/zustand.json.
@@ -154,13 +176,75 @@ func (a *App) selfUpdateLoop() {
 	t := time.NewTicker(selfUpdateEvery)
 	defer t.Stop()
 	for {
-		a.selfUpdate(a.ctx)
+		a.selfUpdateGuarded(a.ctx, "")
 		select {
 		case <-a.ctx.Done():
 			return
 		case <-t.C:
 		}
 	}
+}
+
+// selfUpdateGuarded führt selfUpdate aus, wenn keine Prüfung läuft (false:
+// es läuft schon eine – etwa die vom Status angestoßene, die dasselbe tut
+// –, nichts geschieht). hintSum nicht leer: der Anstoß aus dem Status für
+// diesen Stand; der wird nur gemerkt, wenn die Prüfung wirklich startet.
+func (a *App) selfUpdateGuarded(ctx context.Context, hintSum string) bool {
+	a.su.mu.Lock()
+	if a.su.running {
+		a.su.mu.Unlock()
+		return false
+	}
+	a.su.running = true
+	if hintSum != "" {
+		a.su.hintSum = hintSum
+	}
+	a.su.mu.Unlock()
+	defer func() {
+		a.su.mu.Lock()
+		a.su.running = false
+		a.su.mu.Unlock()
+	}()
+	a.selfUpdate(ctx)
+	return true
+}
+
+// suGo startet die vom Status angestoßene Prüfung (im Test synchron).
+var suGo = func(f func()) { go f() }
+
+// selfUpdateHint wertet den Hinweis des Koordinators im Status aus
+// (api.Status.Starter, aus pollStatus; h nil bei einem älteren Koordinator
+// oder ohne starter im Manifest: nichts). Ist die gemeldete Version eine
+// Release-Version, neuer als diese, ihr SHA-256 gültig, Ab erreicht und für
+// diesen Stand in diesem Prozess noch nichts angestoßen, startet es die
+// Prüfung (selfUpdate) im Hintergrund (true). Es fragt weder Netz noch
+// Platte; ob die Datei wirklich passt, prüft selfUpdate wie immer am
+// Manifest.
+func (a *App) selfUpdateHint(h *api.StarterHinweis) bool {
+	if h == nil {
+		return false
+	}
+	if _, ok := api.ReleaseVersion(a.version); !ok {
+		return false // Entwicklungsstand: aktualisiert sich nie von selbst
+	}
+	if newer, ok := compareSemVer(h.Version, a.version); !ok || newer <= 0 {
+		return false
+	}
+	sum, ok := h.StarterSHA256()
+	if !ok {
+		return false
+	}
+	if !h.Ab.IsZero() && selfUpdateNow().Before(h.Ab) {
+		return false
+	}
+	a.su.mu.Lock()
+	skip := a.su.running || a.su.hintSum == sum
+	a.su.mu.Unlock()
+	if skip || a.ctx.Err() != nil {
+		return false
+	}
+	suGo(func() { a.selfUpdateGuarded(a.ctx, sum) })
+	return true
 }
 
 // suLogOnce loggt die Meldung unter key nur, wenn sie sich seit dem
@@ -213,6 +297,10 @@ func (a *App) selfUpdate(ctx context.Context) {
 	if newer <= 0 {
 		cleanUpdateDir("")
 		a.suLogOnce("stand", "aktuell (diese Version %s, Koordinator %s)", a.version, rel.Version)
+		return
+	}
+	if !rel.Ab.IsZero() && selfUpdateNow().Before(rel.Ab) {
+		a.suLogOnce("stand", "neue Version %s (diese %s) ist erst ab %s freigegeben", rel.Version, a.version, rel.Ab.Local().Format("02.01. 15:04"))
 		return
 	}
 	v, _ := api.ReleaseVersion(rel.Version)

@@ -191,7 +191,7 @@ func zustandKarten(h *api.Health, jetzt time.Time) []zustandKarte {
 	if h.OpenJoins == 0 {
 		add("Beitrittsanfragen", "keine offen")
 	} else {
-		add("Beitrittsanfragen", fmt.Sprintf("%d offen – im Reiter Mitglieder bearbeiten", h.OpenJoins))
+		add("Beitrittsanfragen", fmt.Sprintf("%d offen – unter Admin › Mitglieder bearbeiten", h.OpenJoins))
 	}
 
 	if m := h.Maintenance; m == nil {
@@ -376,9 +376,4 @@ func (v *zustandAnsicht) karte(gtx layout.Context, t *thema, k zustandKarte) lay
 		}))
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kinder...)
 	})
-}
-
-// nurAdmin: Reiter, die es nur für Admins gibt.
-func nurAdmin(r reiter) bool {
-	return r == reiterMitglieder || r == reiterZustand || r == reiterServer
 }

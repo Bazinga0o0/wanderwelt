@@ -53,8 +53,11 @@ func defaultMinecraftDir() string {
 
 // EnsureLauncherProfile legt in launcher_profiles.json (und, falls vorhanden,
 // launcher_profiles_microsoft_store.json) das Profil "wanderwelt" an, fest
-// auf version, bzw. aktualisiert es. Alles andere in der Datei bleibt
-// erhalten. lastUsed wird auf jetzt gesetzt, damit der Launcher das Profil
+// auf version, bzw. aktualisiert es. Liegt für version ein Fabric-Loader im
+// versions-Ordner (fabric-loader-<loader>-<version>), startet das Profil
+// diesen statt Vanilla: Es bleibt bei einer schon eingestellten, vorhandenen
+// Fabric-Version dieser Minecraft-Version, sonst gilt die neueste. Alles
+// andere in der Datei bleibt erhalten, auch alle anderen Profile. lastUsed wird auf jetzt gesetzt, damit der Launcher das Profil
 // vorwählt. Vor der ersten Änderung entsteht eine Sicherung
 // <datei>.wanderwelt-bak. Gibt es keine der Dateien (Launcher nie
 // gestartet), ist das ein Fehler, der fs.ErrNotExist enthält.
@@ -83,6 +86,19 @@ func EnsureLauncherProfile(version string) error {
 }
 
 var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
+
+// profilVersion ist die lastVersionId des Profils wanderwelt: eine
+// vorhandene Fabric-Version für mc (die schon eingestellte, sonst die
+// neueste), sonst mc selbst.
+func profilVersion(mcDir, mc string, aktuell any) string {
+	if id, ok := aktuell.(string); ok && istFabricVonMC(mcDir, id, mc) {
+		return id
+	}
+	if id := neuesteFabricID(mcDir, mc); id != "" {
+		return id
+	}
+	return mc
+}
 
 // updateProfileFile setzt das Profil in einer Profildatei.
 func updateProfileFile(p, version, now string) error {
@@ -124,7 +140,7 @@ func updateProfileFile(p, version, now string) error {
 		prof = map[string]any{"created": now, "icon": "Grass"}
 	}
 	prof["type"] = "custom"
-	prof["lastVersionId"] = version
+	prof["lastVersionId"] = profilVersion(filepath.Dir(p), version, prof["lastVersionId"])
 	prof["name"] = profileKey
 	prof["lastUsed"] = now
 	profiles[profileKey] = prof

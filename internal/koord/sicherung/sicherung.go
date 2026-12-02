@@ -9,8 +9,9 @@
 // (current.json, Generationen, lease.json, Überlagerungen, format.json) und
 // Konfiguration – wird echt kopiert, denn das ändert sich.
 //
-// Nicht gesichert werden angefangene Uploads (store/tmp), Temp-Dateien und
-// der Wartungsbericht.
+// Nicht gesichert werden angefangene Uploads (store/tmp), Temp-Dateien, der
+// Wartungsbericht und der Cache des LOD-Dienstes (lod-cache, jederzeit aus dem
+// Speicher neu zusammensetzbar und bis zu mehreren GiB groß).
 //
 // Rückweg: Dienst stoppen, altes Programm zurück, data_dir wegsichern und
 // die Sicherung als data_dir einsetzen (mv). Die Hardlinks bleiben dabei
@@ -28,6 +29,10 @@ import (
 
 	"github.com/Bazinga0o0/wanderwelt/internal/koord/wartung"
 )
+
+// lodCacheName: Standardordner des LOD-Caches unter data_dir
+// (config.LodCacheName; hier nicht importiert, um die Pakete getrennt zu halten).
+const lodCacheName = "lod-cache"
 
 // Ergebnis zählt, was die Sicherung getan hat.
 type Ergebnis struct {
@@ -68,6 +73,7 @@ func Anlegen(src, dst string) (Ergebnis, error) {
 	var res Ergebnis
 	blobRoot := filepath.Join(src, "store", "blobs")
 	tmpRoot := filepath.Join(src, "store", "tmp")
+	lodRoot := filepath.Join(src, lodCacheName)
 	err = filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -84,6 +90,8 @@ func Anlegen(src, dst string) (Ergebnis, error) {
 			if err := os.MkdirAll(target, 0o750); err != nil {
 				return err
 			}
+			return filepath.SkipDir
+		case d.IsDir() && path == lodRoot:
 			return filepath.SkipDir
 		case d.IsDir():
 			return os.MkdirAll(target, 0o750)

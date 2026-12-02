@@ -142,8 +142,24 @@ func selectionPath() string { return filepath.Join(Dir(), selectionFile) }
 
 // SelectedWorld liest die gewählte Welt der aktiven Gruppe ("" ohne gültige
 // Wahl).
-func SelectedWorld() string {
-	data, err := os.ReadFile(selectionPath())
+func SelectedWorld() string { return readSelection(selectionPath()) }
+
+// SelectedWorldOf liest die gewählte Welt der Gruppe id (auch einer, die
+// nicht die aktive ist; im alten Einzel-Layout: die der einen Gruppe). "":
+// keine gültige Wahl oder keine solche Gruppe.
+func SelectedWorldOf(id string) string {
+	if Legacy() {
+		return readSelection(filepath.Join(Home(), selectionFile))
+	}
+	dir := IDDir(id)
+	if dir == "" {
+		return ""
+	}
+	return readSelection(filepath.Join(dir, selectionFile))
+}
+
+func readSelection(path string) string {
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return ""
 	}

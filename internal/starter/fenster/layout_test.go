@@ -25,6 +25,11 @@ type ansicht struct {
 	vorher func(u *oberflaeche, jetzt time.Time)
 }
 
+func mitLauncherAus(z *fensterapi.Zustand) *fensterapi.Zustand {
+	z.LauncherAus = true
+	return z
+}
+
 // beispielAnsichten: jede Ansicht in den Fällen Admin/Nicht-Admin, kein
 // Host, Host, ausstehendes Zurückholen, Status nil, ohne Instanz.
 func beispielAnsichten(jetzt time.Time) []ansicht {
@@ -133,27 +138,61 @@ func beispielAnsichten(jetzt time.Time) []ansicht {
 	add("start-beenden-rueckfrage", voll(hostIch), reiterStart, func(u *oberflaeche, _ time.Time) {
 		u.start.beenden.Click()
 	})
-	add("hosten", voll(admin), reiterHosten, nil)
-	add("hosten-unten", voll(admin), reiterHosten, func(u *oberflaeche, _ time.Time) {
-		u.hosten.liste.Position.Offset = 400 // Dauerbetrieb, Speichern, Windows
+	add("einstellungen-host", voll(admin), reiterHost, nil)
+	add("einstellungen-host-unten", voll(admin), reiterHost, func(u *oberflaeche, _ time.Time) {
+		u.host.liste.Position.Offset = 400 // Dauerbetrieb, Speichern, Windows
 	})
-	add("hosten-ich-hoste", voll(hostIch), reiterHosten, nil)
+	add("einstellungen-host-ich-hoste", voll(hostIch), reiterHost, nil)
+	add("einstellungen-host-gast", voll(gast), reiterHost, nil)
+	add("einstellungen-benachrichtigungen", voll(admin), reiterBenachrichtigungen, nil)
+	add("einstellungen-benachrichtigungen-gast", voll(gast), reiterBenachrichtigungen, nil)
+	altInstanz := beispielZustand(jetzt, false, false)
+	altInstanz.Benachrichtigungen = nil
+	add("einstellungen-benachrichtigungen-alte-instanz", voll(altInstanz), reiterBenachrichtigungen, nil)
+	add("einstellungen-client", voll(admin), reiterClient, nil)
+	add("einstellungen-client-gast", voll(gast), reiterClient, nil)
+	add("einstellungen-client-launcher-aus", voll(mitLauncherAus(beispielZustand(jetzt, false, false))), reiterClient, nil)
+	for _, c := range beispielClientWahlen(jetzt) {
+		s := voll(c.z)
+		s.client = c.d
+		add("einstellungen-client-"+c.name, s, reiterClient, c.vorher)
+	}
+	for _, c := range beispielModsAnsichten(jetzt) {
+		s := voll(c.z)
+		s.client = clientDaten{e: beispielClientErkennung(beispielStandardLauncher(), beispielModrinthLauncher(), beispielLabyLauncher()), ab: jetzt}
+		s.mods = c.d
+		add("einstellungen-client-"+c.name, s, reiterClient, c.vorher)
+	}
 	ohneRAM := beispielZustand(jetzt, false, false)
 	ohneRAM.RAMTotalMB, ohneRAM.Profil.C2ME = 0, false
-	add("hosten-ohne-ram", voll(ohneRAM), reiterHosten, nil)
-	add("mitglieder", voll(admin), reiterMitglieder, nil)
-	add("mitglieder-fehler", voll(admin), reiterMitglieder, func(u *oberflaeche, _ time.Time) {
+	add("einstellungen-host-ohne-ram", voll(ohneRAM), reiterHost, nil)
+	add("admin-mitglieder", voll(admin), reiterMitglieder, nil)
+	kartenAdmin := karteZustand(jetzt, true)
+	kartenAdmin.Version = "0.1.10" // mit Punkt am Reiter „Neuigkeiten“
+	add("hauptleiste-admin-karte", voll(kartenAdmin), reiterStart, nil)
+	add("hauptleiste-admin-karte-admin", voll(kartenAdmin), reiterServer, nil)
+	add("admin-zustand", func() schnappschuss {
+		s := voll(admin)
+		s.gesundheit = gesundheitDaten{h: beispielGesundheit(jetzt), ab: jetzt}
+		return s
+	}(), reiterZustand, nil)
+	add("admin-server", func() schnappschuss {
+		s := voll(admin)
+		s.server = serverDaten{l: beispielServerListen(true), ab: jetzt}
+		return s
+	}(), reiterServer, nil)
+	add("admin-mitglieder-fehler", voll(admin), reiterMitglieder, func(u *oberflaeche, _ time.Time) {
 		u.mitgl.fehler = "Lukas ist der einzige Admin – erst jemand anderem das Admin-Recht geben."
 	})
 	mitAnfragen := voll(admin)
 	mitAnfragen.anfragen = beispielAnfragen(jetzt)
-	add("mitglieder-anfragen", mitAnfragen, reiterMitglieder, nil)
-	add("mitglieder-anfragen-rueckfrage", mitAnfragen, reiterMitglieder, func(u *oberflaeche, _ time.Time) {
+	add("admin-mitglieder-anfragen", mitAnfragen, reiterMitglieder, nil)
+	add("admin-mitglieder-anfragen-rueckfrage", mitAnfragen, reiterMitglieder, func(u *oberflaeche, _ time.Time) {
 		u.mitgl.anfr.klick(&u.mitgl.anfr.ablehnen, "5e0a93d7b1c46f28").Click()
 	})
-	add("mitglieder-laedt", leer, reiterMitglieder, nil)
-	add("mitglieder-alter-koordinator", altKoord, reiterMitglieder, nil)
-	add("mitglieder-als-gast", voll(gast), reiterMitglieder, nil) // fällt auf Start zurück
+	add("admin-mitglieder-laedt", leer, reiterMitglieder, nil)
+	add("admin-mitglieder-alter-koordinator", altKoord, reiterMitglieder, nil)
+	add("admin-mitglieder-als-gast", voll(gast), reiterMitglieder, nil) // fällt auf Start zurück
 	add("log", voll(admin), reiterLog, nil)
 	add("log-leer", leer, reiterLog, nil)
 	add("statistik", voll(admin), reiterStatistik, nil)
@@ -164,6 +203,20 @@ func beispielAnsichten(jetzt time.Time) []ansicht {
 	add("statistik-noch-nichts", statLeer, reiterStatistik, nil)
 	add("statistik-laedt", leer, reiterStatistik, nil)
 	add("statistik-alter-koordinator", altKoord, reiterStatistik, nil)
+	// Neuigkeiten: laufende Version, Update (neuere Einträge in der Datei), Entwicklungsstand.
+	neuAktuell := beispielZustand(jetzt, false, true)
+	neuAktuell.Version, neuAktuell.NeuigkeitenGesehen = "0.1.11", "0.1.11"
+	add("neuigkeiten", voll(neuAktuell), reiterNeuigkeiten, nil)
+	neuAlt := beispielZustand(jetzt, true, true)
+	neuAlt.Version = "0.1.9"
+	add("neuigkeiten-update", voll(neuAlt), reiterNeuigkeiten, nil)
+	add("neuigkeiten-punkt", voll(neuAlt), reiterStart, nil)
+	neuDev := beispielZustand(jetzt, false, true)
+	neuDev.Version = "5963b1b"
+	add("neuigkeiten-entwicklungsstand", voll(neuDev), reiterNeuigkeiten, nil)
+	add("neuigkeiten-unten", voll(neuAktuell), reiterNeuigkeiten, func(u *oberflaeche, _ time.Time) {
+		u.neu.liste.Position.Offset = 1200
+	})
 	add("laeuft-nicht", schnappschuss{verb: laeuftNicht}, reiterStart, nil)
 	add("laeuft-nicht-startfehler", schnappschuss{verb: laeuftNicht, startFehl: "wanderwelt hat sich nach dem Starten nicht gemeldet."}, reiterStart, nil)
 	add("startet", schnappschuss{verb: startet}, reiterStart, nil)

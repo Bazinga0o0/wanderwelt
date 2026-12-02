@@ -358,6 +358,9 @@ func (a *App) pollStatus(refreshMe bool) {
 	if err == nil && gleicheGruppe && alt != nil {
 		a.hinweiseAus(alt, st, meJetzt) // Benachrichtigungen (benachrichtigung.go)
 	}
+	if err == nil && gleicheGruppe {
+		a.selfUpdateHint(st.Starter) // neue Starter-Version gemeldet: gleich prüfen (selfupdate.go)
+	}
 	if wartungVorbei {
 		log.Printf("Wartung am Server vorbei")
 		// Der Hinweis zum automatischen Fortsetzen betrifft den eigenen PC und

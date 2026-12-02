@@ -40,8 +40,6 @@ const (
 	inhaltBreite = 860
 )
 
-var reiterNamen = [anzahlReiter]string{"Start", "Welt", "Hosten", "Entdecken", "Mitglieder", "Log", "Statistik", "Zustand", "Server", "Karte"}
-
 type sichtbarerHinweis struct {
 	art  string // "info" | "fehler"
 	text string
@@ -61,8 +59,12 @@ type oberflaeche struct {
 	th *thema
 	d  *daten
 
-	reiter reiter
-	tabs   [anzahlReiter]widget.Clickable
+	reiter reiter                         // das gewählte Blatt (navigation.go)
+	tabs   [anzahlReiter]widget.Clickable // Haupt- und Unterreiter, die Blätter sind
+	// rubrikTabs: die Rubriken der Hauptleiste; zuletzt: der Unterreiter, den
+	// der Nutzer in jeder Rubrik zuletzt hatte (reiterStart: noch keiner).
+	rubrikTabs [anzahlRubriken]widget.Clickable
+	zuletzt    [anzahlRubriken]reiter
 
 	hinweisRunde   uint64
 	hinweisSeq     int64
@@ -71,19 +73,24 @@ type oberflaeche struct {
 
 	rf         *rueckfrage
 	rfJa, rfNo widget.Clickable
-	rfFlaeche  int // Kennung für Klicks auf den Schleier
+	// rfListe: der Text einer langen Rückfrage (eine Zeile je Eintrag) scrollt.
+	rfListe   widget.List
+	rfFlaeche int // Kennung für Klicks auf den Schleier
 
 	starten widget.Clickable
 
 	start  startAnsicht
 	welt   weltAnsicht
-	hosten hostenAnsicht
+	host   hostAnsicht
+	benach benachAnsicht
+	client clientAnsicht
 	mitgl  mitgliederAnsicht
 	log    logAnsicht
 	stat   statistikAnsicht
 	zust   zustandAnsicht
 	srv    serverAnsicht
 	karte  karteAnsicht
+	neu    neuigkeitenAnsicht
 
 	gruppen gruppenAuswahl
 	entd    entdeckenAnsicht
@@ -95,11 +102,14 @@ func neueOberflaeche(th *thema, d *daten) *oberflaeche {
 	u := &oberflaeche{th: th, d: d}
 	u.start.liste.Axis = layout.Vertical
 	u.welt.liste.Axis = layout.Vertical
-	u.hosten.liste.Axis = layout.Vertical
+	u.host.liste.Axis = layout.Vertical
+	u.benach.liste.Axis = layout.Vertical
+	u.client.liste.Axis = layout.Vertical
 	u.mitgl.liste.Axis = layout.Vertical
 	u.entd.liste.Axis = layout.Vertical
 	u.log.liste.Axis = layout.Vertical
 	u.stat.liste.Axis = layout.Vertical
+	u.neu.liste.Axis = layout.Vertical
 	u.log.liste.ScrollToEnd = true
 	return u
 }
@@ -113,7 +123,10 @@ func (u *oberflaeche) zeige(art, text string, jetzt time.Time) {
 }
 
 // frage öffnet eine Rückfrage.
-func (u *oberflaeche) frage(r rueckfrage) { u.rf = &r }
+func (u *oberflaeche) frage(r rueckfrage) {
+	u.rf = &r
+	u.rfListe.Position = layout.Position{} // von oben lesen
+}
 
 // layout zeichnet ein Bild.
 func (u *oberflaeche) layout(gtx layout.Context) layout.Dimensions {
@@ -131,20 +144,13 @@ func (u *oberflaeche) layout(gtx layout.Context) layout.Dimensions {
 		u.zeigeEntdeckenGesehen = z.ZeigeEntdecken
 	}
 	admin := z != nil && z.Me != nil && z.Me.Admin
-	if !reiterZulaessig(u.reiter, admin, z) {
-		u.reiter = reiterStart
-	}
 	// Bei offener Rückfrage ist alles darunter gesperrt, auch für die
 	// Tastatur (Tab, Enter).
 	haupt := gtx
 	if u.rf != nil {
 		haupt = gtx.Disabled()
 	}
-	for i := range u.tabs {
-		if u.tabs[i].Clicked(haupt) && reiterZulaessig(reiter(i), admin, z) {
-			u.reiter = reiter(i)
-		}
-	}
+	u.navigationPflegen(haupt, admin, z)
 	u.d.setzeReiter(u.reiter)
 	u.karte.abgleich(u, s) // Sitzung der Karte nur, solange ihr Reiter offen ist
 
@@ -152,6 +158,12 @@ func (u *oberflaeche) layout(gtx layout.Context) layout.Dimensions {
 
 	dims := layout.Flex{Axis: layout.Vertical}.Layout(haupt,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.kopf(gtx, s, admin) }),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			if s.verb != verbunden || s.z == nil {
+				return layout.Dimensions{}
+			}
+			return u.unterLeiste(gtx, admin, s.z)
+		}),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return u.inhalt(gtx, s, admin) }),
 	)
 	u.hinweisLeiste(gtx)
@@ -236,7 +248,7 @@ func (u *oberflaeche) kopf(gtx layout.Context, s schnappschuss, admin bool) layo
 			if s.verb != verbunden || s.z == nil {
 				return layout.Dimensions{Size: image.Pt(0, gtx.Dp(10))}
 			}
-			return layout.Inset{Left: 8, Right: 20}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Left: leistenRand, Right: 20}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return u.reiterLeiste(gtx, admin, s.z)
 			})
 		}),
@@ -301,47 +313,6 @@ func phasenFarbe(t *thema, z *fensterapi.Zustand) color.NRGBA {
 	return t.f.leise
 }
 
-func (u *oberflaeche) reiterLeiste(gtx layout.Context, admin bool, z *fensterapi.Zustand) layout.Dimensions {
-	t := u.th
-	var kinder []layout.FlexChild
-	for i := range u.tabs {
-		r := reiter(i)
-		if !reiterZulaessig(r, admin, z) {
-			continue
-		}
-		kinder = append(kinder, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			k := &u.tabs[i]
-			aktiv := u.reiter == r
-			return k.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				pointer.CursorPointer.Add(gtx.Ops)
-				farbe := t.f.leise
-				switch {
-				case aktiv:
-					farbe = t.f.text
-				case k.Hovered():
-					farbe = t.f.text
-				}
-				dims := layout.Inset{Top: 8, Bottom: 11, Left: 12, Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					return t.text(gtx, schrift{groesse: 14, fett: aktiv, farbe: farbe, zeilen: 1}, reiterNamen[r])
-				})
-				if aktiv {
-					h := gtx.Dp(3)
-					st := op.Offset(image.Pt(gtx.Dp(8), dims.Size.Y-h)).Push(gtx.Ops)
-					rechteck(gtx, image.Pt(dims.Size.X-gtx.Dp(16), h), t.f.akzent, h/2)
-					st.Pop()
-				}
-				if gtx.Focused(k) {
-					st := op.Offset(image.Pt(gtx.Dp(2), gtx.Dp(3))).Push(gtx.Ops)
-					t.fokusRing(gtx, dims.Size.Sub(image.Pt(gtx.Dp(4), gtx.Dp(6))), 6)
-					st.Pop()
-				}
-				return dims
-			})
-		}))
-	}
-	return layout.Flex{}.Layout(gtx, kinder...)
-}
-
 // ---- Inhalt ----
 
 func (u *oberflaeche) inhalt(gtx layout.Context, s schnappschuss, admin bool) layout.Dimensions {
@@ -362,8 +333,12 @@ func (u *oberflaeche) inhalt(gtx layout.Context, s schnappschuss, admin bool) la
 	switch u.reiter {
 	case reiterWelt:
 		return u.welt.layout(gtx, u, s, admin)
-	case reiterHosten:
-		return u.hosten.layout(gtx, u, s)
+	case reiterHost:
+		return u.host.layout(gtx, u, s)
+	case reiterBenachrichtigungen:
+		return u.benach.layout(gtx, u, s)
+	case reiterClient:
+		return u.client.layout(gtx, u, s)
 	case reiterEntdecken:
 		return u.entd.layout(gtx, u, s)
 	case reiterMitglieder:
@@ -378,6 +353,8 @@ func (u *oberflaeche) inhalt(gtx layout.Context, s schnappschuss, admin bool) la
 		return u.srv.layout(gtx, u, s)
 	case reiterKarte:
 		return u.karte.layout(gtx, u, s)
+	case reiterNeuigkeiten:
+		return u.neu.layout(gtx, u, s)
 	}
 	return u.start.layout(gtx, u, s)
 }
@@ -612,9 +589,7 @@ func (u *oberflaeche) rueckfrageZeichnen(gtx layout.Context) {
 						return t.text(gtx, schrift{groesse: 17, fett: true, farbe: t.f.text}, r.titel)
 					}),
 					layout.Rigid(layout.Spacer{Height: 10}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return t.text(gtx, schrift{groesse: 14, farbe: t.f.text}, r.text)
-					}),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.rueckfrageText(gtx, r.text) }),
 					layout.Rigid(layout.Spacer{Height: 22}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{}.Layout(gtx,
@@ -641,5 +616,46 @@ func (u *oberflaeche) rueckfrageZeichnen(gtx layout.Context) {
 				)
 			})
 		})
+	})
+}
+
+// rueckfrageText zeichnet den Text der Rückfrage. Kurze Texte stehen ganz da;
+// ist er länger als das Fenster, scrollt er (Mausrad, Ziehen, Pfeil- und
+// Bildtasten) und die Knöpfe darunter bleiben sichtbar.
+func (u *oberflaeche) rueckfrageText(gtx layout.Context, text string) layout.Dimensions {
+	t := u.th
+	zeilen := strings.Split(text, "\n")
+	u.rfListe.Axis = layout.Vertical
+	for {
+		e, ok := gtx.Event(
+			key.Filter{Name: key.NameUpArrow}, key.Filter{Name: key.NameDownArrow},
+			key.Filter{Name: key.NamePageUp}, key.Filter{Name: key.NamePageDown},
+		)
+		if !ok {
+			break
+		}
+		k, ok := e.(key.Event)
+		if !ok || k.State != key.Press {
+			continue
+		}
+		switch k.Name {
+		case key.NameUpArrow:
+			u.rfListe.ScrollBy(-1)
+		case key.NameDownArrow:
+			u.rfListe.ScrollBy(1)
+		case key.NamePageUp:
+			u.rfListe.ScrollBy(-4)
+		case key.NamePageDown:
+			u.rfListe.ScrollBy(4)
+		}
+	}
+	// Höhe: das Fenster minus Titel, Knöpfe, Ränder (mindestens ein Stück Text).
+	g := gtx
+	g.Constraints.Max.Y = max(gtx.Constraints.Max.Y-gtx.Dp(230), gtx.Dp(100))
+	return u.rfListe.List.Layout(g, len(zeilen), func(gtx layout.Context, i int) layout.Dimensions {
+		if zeilen[i] == "" { // Leerzeile: kleiner Abstand
+			return layout.Spacer{Height: 8}.Layout(gtx)
+		}
+		return t.text(gtx, schrift{groesse: 14, farbe: t.f.text}, zeilen[i])
 	})
 }

@@ -86,9 +86,10 @@ func TestBedienung(t *testing.T) {
 	}
 
 	bild()
-	// Reihenfolge: Start, Welt, Hosten, Entdecken, Mitglieder, Log, Statistik, Zustand, Server (nur Admins), dann „Spielen“
+	// Reihenfolge: Start, Welt, Entdecken, Statistik, Log, Neuigkeiten, Einstellungen,
+	// Admin (nur Admins), dann „Spielen“
 	// (mit Weltauswahl kommen deren Knöpfe davor, siehe TestWeltAuswahlTabFolge).
-	vor(10)
+	vor(9)
 	r.ClickFocus()
 	bild()
 	if got := warteAktionen(1); len(got) != 1 || got[0] != "play null" {
@@ -230,22 +231,23 @@ func TestGespeichertBleibt(t *testing.T) {
 	jetzt := time.Date(2026, 11, 23, 15, 30, 0, 0, time.Local)
 	z := beispielZustand(jetzt, true, false)
 	alt := z.Profil
-	b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z, mitglieder: beispielMitglieder()}, reiterHosten)
+	b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z, mitglieder: beispielMitglieder()}, reiterHost)
 	b.bild()
-	// Schalter Dauerbetrieb per Tastatur: neun Reiter, C2ME, Dauerbetrieb.
-	for range 11 {
+	// Schalter Dauerbetrieb per Tastatur: acht Hauptreiter, drei Unterreiter,
+	// C2ME, Dauerbetrieb.
+	for range 13 {
 		b.r.MoveFocus(key.FocusForward)
 	}
-	if !b.r.Source().Focused(&b.u.hosten.dauer) {
+	if !b.r.Source().Focused(&b.u.host.dauer) {
 		t.Fatal("Fokus nicht auf dem Schalter Dauerbetrieb")
 	}
 	b.r.ClickFocus()
 	b.bild()
-	if !b.u.hosten.form.Dauerbetrieb {
+	if !b.u.host.form.Dauerbetrieb {
 		t.Fatal("Schalter Dauerbetrieb setzt das Formular nicht")
 	}
-	b.u.hosten.form.XmxMB = 8192
-	b.u.hosten.speichern.Click()
+	b.u.host.form.XmxMB = 8192
+	b.u.host.speichern.Click()
 	b.bild()
 	got := b.warte(1)
 	if len(got) != 1 || !strings.Contains(got[0], `"xmx_mb":8192`) || !strings.Contains(got[0], `"dauerbetrieb":true`) {
@@ -254,7 +256,7 @@ func TestGespeichertBleibt(t *testing.T) {
 	for range 3 {
 		b.bild() // Schnappschuss zeigt noch das alte Profil
 	}
-	if f := b.u.hosten.form; f.XmxMB != 8192 || !f.Dauerbetrieb || !b.u.hosten.dauer.Value {
+	if f := b.u.host.form; f.XmxMB != 8192 || !f.Dauerbetrieb || !b.u.host.dauer.Value {
 		t.Fatalf("Formular sprang zurück: %+v", f)
 	}
 	// Die Instanz meldet das neue Profil: Merker erledigt; ändert es sich
@@ -273,15 +275,15 @@ func TestGespeichertBleibt(t *testing.T) {
 	b.u.d.s.z = &z3
 	b.u.d.mu.Unlock()
 	b.bild()
-	if b.u.hosten.form.XmxMB != 4096 {
-		t.Fatalf("Formular folgt dem Zustand nicht mehr: %+v", b.u.hosten.form)
+	if b.u.host.form.XmxMB != 4096 {
+		t.Fatalf("Formular folgt dem Zustand nicht mehr: %+v", b.u.host.form)
 	}
 
 	// Mitglieder: Admin-Schalter von Jonas (erster nach Namen) umlegen.
 	b.u.reiter = reiterMitglieder
 	b.r = input.Router{}
 	b.bild()
-	for range 11 { // neun Reiter, „ändern“ von Jonas, dann sein Admin-Schalter
+	for range 13 { // acht Hauptreiter, drei Unterreiter, „ändern“ von Jonas, dann sein Admin-Schalter
 		b.r.MoveFocus(key.FocusForward)
 	}
 	b.r.ClickFocus()
@@ -312,9 +314,9 @@ func TestSpeichernNimmtNeuestenDauerbetrieb(t *testing.T) {
 	jetzt := time.Date(2026, 11, 23, 15, 30, 0, 0, time.Local)
 	z := beispielZustand(jetzt, true, false)
 	z.Profil.Dauerbetrieb = false
-	b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z, mitglieder: beispielMitglieder()}, reiterHosten)
+	b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z, mitglieder: beispielMitglieder()}, reiterHost)
 	b.bild()
-	b.u.hosten.form.XmxMB = 8192 // im Formular geändert
+	b.u.host.form.XmxMB = 8192 // im Formular geändert
 	b.bild()
 	// Der Tray schaltet den Dauerbetrieb ein.
 	z2 := *z
@@ -323,7 +325,7 @@ func TestSpeichernNimmtNeuestenDauerbetrieb(t *testing.T) {
 	b.u.d.s.z = &z2
 	b.u.d.mu.Unlock()
 	b.bild()
-	b.u.hosten.speichern.Click()
+	b.u.host.speichern.Click()
 	b.bild()
 	got := b.warte(1)
 	if len(got) != 1 || !strings.Contains(got[0], `"xmx_mb":8192`) || !strings.Contains(got[0], `"dauerbetrieb":true`) {
@@ -388,8 +390,8 @@ func TestBeitrittsanfragenBedienung(t *testing.T) {
 	b := neuerBedienTest(t, s, reiterMitglieder)
 	b.bild()
 
-	// Fokus: neun Reiter, dann „Annehmen“ der ersten Anfrage.
-	for range 10 {
+	// Fokus: acht Hauptreiter, drei Unterreiter, dann „Annehmen“ der ersten Anfrage.
+	for range 12 {
 		b.r.MoveFocus(key.FocusForward)
 	}
 	b.r.ClickFocus()
@@ -518,11 +520,9 @@ func TestSprungZuEntdecken(t *testing.T) {
 func TestBenachrichtigungSchalter(t *testing.T) {
 	jetzt := time.Date(2026, 11, 23, 15, 30, 0, 0, time.Local)
 	z := beispielZustand(jetzt, false, false)
-	b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z}, reiterHosten)
+	b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z}, reiterBenachrichtigungen)
 	b.bild()
-	b.u.hosten.liste.Position.First = 2 // die Karte „Benachrichtigungen“ (die Liste zeichnet nur Sichtbares)
-	b.bild()
-	sw := b.u.hosten.benach["spieler"]
+	sw := b.u.benach.benach["spieler"]
 	if sw == nil || sw.Value {
 		t.Fatalf("Schalter „spieler“ fehlt oder ist an: %+v", sw)
 	}
@@ -541,7 +541,7 @@ func TestBenachrichtigungSchalter(t *testing.T) {
 	for range 3 {
 		b.bild() // der Zustand zeigt noch „aus“
 	}
-	if !b.u.hosten.benach["spieler"].Value {
+	if !b.u.benach.benach["spieler"].Value {
 		t.Error("Schalter sprang auf den alten Stand zurück")
 	}
 }

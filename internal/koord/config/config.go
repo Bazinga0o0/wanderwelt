@@ -88,6 +88,8 @@ type Config struct {
 	// Karte: Erzeugung der Karte (Abschnitt karte, siehe Karte); ohne
 	// Abschnitt aus.
 	Karte Karte `yaml:"-"`
+	// Lod: LOD-Dienst (Abschnitt lod, siehe Lod); ohne Abschnitt aus.
+	Lod Lod `yaml:"-"`
 }
 
 // Grenzen für gruppe.titel und gruppe.beschreibung (Zeichen).
@@ -140,6 +142,8 @@ type rawConfig struct {
 	DiscordEreignisse map[string]bool `yaml:"discord_ereignisse"`
 	// Karte: Abschnitt karte (nil: fehlt).
 	Karte *rawKarte `yaml:"karte"`
+	// Lod: Abschnitt lod (nil: fehlt).
+	Lod *rawLod `yaml:"lod"`
 }
 
 // Load liest die Konfiguration aus path. Unbekannte Schlüssel, ein
@@ -223,6 +227,9 @@ func Load(path string) (*Config, error) {
 	if c.Karte, err = parseKarte(raw.Karte); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	if c.Lod, err = parseLod(raw.Lod); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
 
 	if err := checkHandoverPorts(c.PortHolder.HandoverPorts, c.PortHolder.Port); err != nil {
 		return nil, fmt.Errorf("%s: port_holder.handover_ports: %w", path, err)
@@ -295,6 +302,12 @@ func LoadManifest(path string) (*api.Manifest, error) {
 		return nil, fmt.Errorf("%s: minecraft_version fehlt", path)
 	}
 	if err := api.ValidateConfigs(m.Configs); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	for i := range m.ClientMods {
+		m.ClientMods[i] = api.NormalizeClientMod(m.ClientMods[i])
+	}
+	if err := api.ValidateClientMods(m.ClientMods); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return &m, nil

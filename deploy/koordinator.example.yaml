@@ -93,6 +93,17 @@ gruppe:
 #   min_interval: 30m    # 1m–24h, Standard 30m
 #   max_bytes: 1GiB      # größte Karte je Welt (1MiB–1TiB), Standard 1GiB
 
+# LOD-Dienst für Distant Horizons (lodsync, README „LOD-Dienst (Admin)“).
+# Standard: aus. Liefert Chunks der Oberwelt aus dem neuesten Stand an
+# Mitglieder (GET /v1/lod/stand, GET /v1/lod/region/{x}/{z}). Gilt erst nach
+# einem Neustart.
+# lod:
+#   aktiv: true
+#   cache_dir: /var/lib/wanderwelt/lod-cache  # absolut; Standard <data_dir>/lod-cache
+#   cache_max: 2GiB      # 64MiB–1TiB, Standard 2GiB
+#   max_gleichzeitig: 8  # gleichzeitige Regionsantworten gesamt (1–64), Standard 8; darüber 429
+#   max_je_konto: 3      # davon je Konto (1–64, höchstens max_gleichzeitig), Standard 3
+
 # Mitglieder: tunnel-Konto (E-Mail, Groß/Klein egal) und Minecraft-Name.
 # minecraft darf fehlen: Dann meldet das Mitglied den Namen beim Einrichten
 # des Starters selbst. Whitelist und Ops entstehen aus dieser Liste; was

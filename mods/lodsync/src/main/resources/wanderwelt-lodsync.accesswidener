@@ -1,0 +1,3 @@
+accessWidener v2 official
+# gehashter Weltseed des Servers (WeltSeed.java): Kennung des DH-Ordners je Welt
+accessible field net/minecraft/world/level/biome/BiomeManager biomeZoomSeed J

@@ -124,3 +124,63 @@ mods:
 #   url: "wanderwelt:wanderwelt-0.5.0.exe"
 #   sha256: "HEX-AUS-SHA256SUM"
 #   size: 12345678
+
+# Katalog der Client-Mods (optional; README „Client-Mods“). Der Reiter
+# „Client-Mods“ der Starter bietet daraus Mods an, die in den Mods-Ordner des
+# gewählten Launcher-Profils kommen (nur nach Rückfrage, nur Wanderwelts eigene
+# Dateien). Ohne diesen Abschnitt benutzen die Starter ihren eingebauten
+# Katalog (Minecraft 26.2). WICHTIG: ERST den Koordinator mit client_mods
+# aktualisieren, DANN dieses Manifest ändern – ein älterer Koordinator lehnt
+# das unbekannte Feld ab (das bisherige Manifest gilt dann weiter).
+#
+# Der Koordinator liest jeden Eintrag streng: Ein unbekanntes Feld, ein Host
+# außer cdn.modrinth.com, ein fehlender Hash oder eine fehlende Größe lässt das
+# ganze Manifest ablehnen. Einträge mit wanderwelt:<datei> liefert er nur aus,
+# wenn die Datei in <data_dir>/artifacts/ liegt und Hash (und Größe) stimmen
+# (sonst fehlt der Eintrag im Katalog, Fehler im Log).
+#
+# Felder je Eintrag:
+#   id              Katalog-ID (a-z, 0-9, - und _; eindeutig)
+#   name            Anzeigename
+#   beschreibung    ein, zwei Sätze für die Spieler (optional)
+#   kategorie       kern | render | shader | wanderwelt
+#   mc_version      Minecraft-Version, für die die Datei gebaut ist ("26.2")
+#   version         Anzeige-Version
+#   url             https://cdn.modrinth.com/data/… (nur dieser Host) oder
+#                   wanderwelt:<datei> (der Koordinator liefert sie aus); der
+#                   letzte Teil ist der Dateiname im Mods-Ordner (A-Z a-z 0-9 . _ + -,
+#                   Endung .jar)
+#   sha512          128 Hex-Zeichen (Pflicht)
+#   size            Bytes (Pflicht bei https, bei wanderwelt: optional)
+#   abhaengig_von   Katalog-IDs, die mit installiert werden (optional)
+#   bedingung       nvidia (nur wählbar mit NVIDIA-Karte ab GTX 16xx/RTX 20xx)
+#   voreinstellung  an | aus (Standard aus)
+#   hinweis         Zusatztext (optional)
+#   mod_id          Fabric-Mod-ID aus der fabric.mod.json (erkennt andere
+#                   Versionen derselben Mod im Ordner)
+#   loader          fabric (Standard)
+# Modrinth (je Slug):
+#   GET https://api.modrinth.com/v2/project/<slug>/version?loaders=["fabric"]&game_versions=["26.2"]
+#   url = files[primary].url, sha512 = files[primary].hashes.sha512, size = files[primary].size
+# client_mods:
+#   - id: sodium
+#     name: Sodium
+#     beschreibung: Beschleunigt die Darstellung deutlich.
+#     kategorie: kern
+#     mc_version: "26.2"
+#     version: "0.9.2"
+#     url: "https://cdn.modrinth.com/data/AANobbMI/versions/xJZxADzI/sodium-fabric-0.9.2%2Bmc26.2.jar"
+#     sha512: "9b7a7aad…"   # 128 Hex-Zeichen
+#     size: 1885572
+#     mod_id: sodium
+#     voreinstellung: an
+#     abhaengig_von: [fabric-api]
+#   - id: lodsync
+#     name: Wanderwelt Fernsicht (lodsync)
+#     kategorie: wanderwelt
+#     mc_version: "26.2"
+#     version: "0.2.0"
+#     url: "wanderwelt:wanderwelt-lodsync-26.2-0.2.0.jar"
+#     sha512: "HASH-DER-ABGELEGTEN-DATEI"
+#     mod_id: wanderwelt-lodsync
+#     abhaengig_von: [fabric-api, distanthorizons]

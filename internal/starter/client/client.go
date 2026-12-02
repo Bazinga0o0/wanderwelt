@@ -170,6 +170,20 @@ func (c *Client) Manifest(ctx context.Context) (*api.Manifest, error) {
 	return &out, nil
 }
 
+// ManifestClientMods holt aus dem Versions-Manifest (GET /v1/manifest) nur
+// den Katalog der Client-Mods (client_mods) als rohe JSON-Einträge, damit der
+// Aufrufer jeden Eintrag streng (ohne unbekannte Felder) lesen kann. nil: das
+// Manifest hat den Abschnitt nicht.
+func (c *Client) ManifestClientMods(ctx context.Context) ([]json.RawMessage, error) {
+	var out struct {
+		ClientMods []json.RawMessage `json:"client_mods"`
+	}
+	if err := c.call(ctx, callTimeout, http.MethodGet, "/v1/manifest", nil, &out); err != nil {
+		return nil, err
+	}
+	return out.ClientMods, nil
+}
+
 // Artifact lädt die Datei name, die der Koordinator selbst ausliefert
 // (GET /v1/artifacts/{name}; im Manifest als URL wanderwelt:<name>). size
 // ist -1, wenn unbekannt. Den Hash prüft der Aufrufer. Die Dauer begrenzt

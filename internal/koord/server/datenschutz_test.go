@@ -152,6 +152,8 @@ var datenschutzRouten = []route{
 	{key: "GET /v1/health", get: "/v1/health"},
 	{key: "GET /v1/karte/{welt}/manifest.json", get: "/v1/karte/{WELT}/manifest.json"},
 	{key: "GET /v1/karte/{welt}/t/{z}/{x}/{y}", get: "/v1/karte/{WELT}/t/0/0/0"},
+	{key: "GET /v1/lod/stand", get: "/v1/lod/stand"},
+	{key: "GET /v1/lod/region/{x}/{z}", get: "/v1/lod/region/0/0"},
 	{key: "GET /v1/worlds", get: "/v1/worlds"},
 	{key: "POST /v1/worlds", skip: "Aktion; Antwort ist die Welt (ohne Mitglieder)"},
 	{key: "PATCH /v1/worlds/{id}", skip: "Aktion; Antwort ist die Welt (ohne Mitglieder)"},

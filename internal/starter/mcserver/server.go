@@ -83,6 +83,10 @@ type PrepareInput struct {
 	// WorldDirName ist der Weltordner in Dir und wird zu level-name;
 	// leer heißt "world".
 	WorldDirName string
+	// WorldID ist die Weltkennung des Stands beim Koordinator ("" = unbekannt,
+	// z. B. frische Welt). Sie dient als Vorschlag für die Wanderwelt-Welt-ID,
+	// falls der Weltordner noch keine hat (siehe WeltIDDatei).
+	WorldID string
 	// Paths kommt aus deps.Ensure (Java, Fabric-Server-Launcher, Mods).
 	Paths *deps.Paths
 	// Settings sind Welt-Einstellungen, Whitelist und Ops vom Koordinator.

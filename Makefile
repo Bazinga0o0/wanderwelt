@@ -2,7 +2,7 @@ GO ?= go
 BIN := bin
 GORELEASER := $(GO) run github.com/goreleaser/goreleaser/v2@v2.20.2
 
-.PHONY: build test release-check snapshot
+.PHONY: build test release-check snapshot changelog-check
 
 # Entwicklungsstände tragen die Commit-Kurzform (mit -dirty bei offenen
 # Änderungen), nie eine Version aus einem Tag: Die vergibt nur GoReleaser
@@ -23,6 +23,12 @@ test:
 # .goreleaser.yaml prüfen.
 release-check:
 	$(GORELEASER) check
+
+# Steht die Version, die getaggt werden soll, als neueste im Changelog des
+# Starters? make changelog-check VERSION_TAG=0.5.0
+changelog-check:
+	@test -n "$(VERSION_TAG)" || { echo "VERSION_TAG=<x.y.z> fehlt" >&2; exit 2; }
+	WANDERWELT_RELEASE_VERSION=$(VERSION_TAG) $(GO) test -count=1 -run 'TestReleaseVersionImChangelog|TestEingebauteDateiIstGueltig' ./internal/starter/changelog
 
 # Alle Release-Archive nach dist/ bauen, ohne etwas hochzuladen.
 snapshot:

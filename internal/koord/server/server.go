@@ -40,6 +40,7 @@ import (
 	"github.com/Bazinga0o0/wanderwelt/internal/koord/karte"
 	"github.com/Bazinga0o0/wanderwelt/internal/koord/kennung"
 	"github.com/Bazinga0o0/wanderwelt/internal/koord/lease"
+	"github.com/Bazinga0o0/wanderwelt/internal/koord/lod"
 	"github.com/Bazinga0o0/wanderwelt/internal/koord/portholder"
 	"github.com/Bazinga0o0/wanderwelt/internal/koord/stats"
 	"github.com/Bazinga0o0/wanderwelt/internal/koord/store"
@@ -203,6 +204,9 @@ type Server struct {
 	// karte: Karten-Dienst (karte.go); nil: nicht eingerichtet. Gesetzt nur
 	// über UseKarte (vor dem Betrieb).
 	karte *karte.Dienst
+	// lod: LOD-Dienst (lod.go); nil: nicht eingerichtet. Gesetzt nur über
+	// UseLod (vor dem Betrieb).
+	lod *lod.Dienst
 
 	// jobs: Aufträge an den Host aus dem Reiter „Server“ (auftraege.go);
 	// jobPoll: so lange hält ein Abruf des Hosts (Tests verkürzen ihn).
@@ -298,6 +302,8 @@ func New(cfg *config.Config, lm *lease.Manager, st *store.Store, ph portholder.C
 	s.mux.HandleFunc("GET /v1/health", s.handleHealth)
 	s.mux.HandleFunc("GET /v1/karte/{welt}/manifest.json", s.handleKarteManifest)
 	s.mux.HandleFunc("GET /v1/karte/{welt}/t/{z}/{x}/{y}", s.handleKarteKachel)
+	s.mux.HandleFunc("GET /v1/lod/stand", s.handleLodStand)
+	s.mux.HandleFunc("GET /v1/lod/region/{x}/{z}", s.handleLodRegion)
 	s.mux.HandleFunc("GET /v1/worlds", s.handleWorlds)
 	s.mux.HandleFunc("POST /v1/worlds", s.handleWorldCreate)
 	s.mux.HandleFunc("PATCH /v1/worlds/{id}", s.handleWorldPatch)
@@ -590,6 +596,7 @@ func (s *Server) statusFor(viewer string) api.Status {
 		st.HostEnding = info.Ending && !info.UploadOnly
 	}
 	st.DiscordChannel = s.benach != nil
+	st.Starter = s.starterHinweis()
 	return st
 }
 

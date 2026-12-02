@@ -13,7 +13,9 @@ import (
 	"github.com/Bazinga0o0/wanderwelt/internal/starter/fensterapi"
 )
 
-// Reiter „Hosten“: Leistungsprofil dieses PCs und Autostart.
+// Reiter „Einstellungen › Host“: Leistungsprofil dieses PCs und
+// Notfallkopie. Benachrichtigungen und Client haben eigene Reiter
+// (benachrichtigungen.go, client.go).
 
 // Grenzen wie bench.checkProfile (Xmx mindestens 1024 MB, Weiten 3…32).
 const (
@@ -62,11 +64,11 @@ func threadBereich(aktuell int) bereich {
 
 var weitenBereich = bereich{minWeite, maxWeite, 1}
 
-type hostenAnsicht struct {
+type hostAnsicht struct {
 	liste widget.List
 
 	xmx, sicht, sim, threads widget.Float
-	c2me, dauer, auto        widget.Bool
+	c2me, dauer              widget.Bool
 	uebernahme               widget.Bool // „Darf das Hosten übernehmen“ (Profil: KeineUebernahme umgekehrt)
 	speichern, verwerfen     widget.Clickable
 
@@ -84,38 +86,22 @@ type hostenAnsicht struct {
 	rueckmeldung string
 	gespeichert  merker[api.Profile] // bis der Zustand das Gespeicherte zeigt
 
-	autoWartet  bool
-	autoFehler  string
-	autoGemerkt merker[bool]
-
-	// Minecraft-Launcher beim Klick öffnen (je PC, Standard an).
-	launcher        widget.Bool
-	launcherWartet  bool
-	launcherFehler  string
-	launcherGemerkt merker[bool]
-
 	// Notfallkopie: Haken und Knopf „Ordner öffnen“.
 	notfall        widget.Bool
 	notfallOrdner  widget.Clickable
 	notfallWartet  bool
 	notfallFehler  string
 	notfallGemerkt merker[bool]
-
-	// Benachrichtigungen: ein Schalter je Windows-Hinweis (Schlüssel: Art).
-	benach        map[string]*widget.Bool
-	benachWartet  map[string]bool
-	benachGemerkt map[string]*merker[bool]
-	benachFehler  string
 }
 
 // uebernehmen setzt Formular und Schieber auf p.
-func (v *hostenAnsicht) uebernehmen(p api.Profile, ramMB int) {
+func (v *hostAnsicht) uebernehmen(p api.Profile, ramMB int) {
 	v.form, v.basis = p, p
 	v.dauerGeaendert = false
 	v.schieberSetzen(ramMB)
 }
 
-func (v *hostenAnsicht) schieberSetzen(ramMB int) {
+func (v *hostAnsicht) schieberSetzen(ramMB int) {
 	v.xmx.Value = xmxBereich(ramMB, v.form.XmxMB).anteil(v.form.XmxMB)
 	v.sicht.Value = weitenBereich.anteil(v.form.ViewDistance)
 	v.sim.Value = weitenBereich.anteil(v.form.SimulationDistance)
@@ -125,7 +111,7 @@ func (v *hostenAnsicht) schieberSetzen(ramMB int) {
 	v.uebernahme.Value = !v.form.KeineUebernahme
 }
 
-func (v *hostenAnsicht) layout(gtx layout.Context, u *oberflaeche, s schnappschuss) layout.Dimensions {
+func (v *hostAnsicht) layout(gtx layout.Context, u *oberflaeche, s schnappschuss) layout.Dimensions {
 	t := u.th
 	z := s.z
 	ram := z.RAMTotalMB
@@ -143,25 +129,6 @@ func (v *hostenAnsicht) layout(gtx layout.Context, u *oberflaeche, s schnappschu
 		v.form.Dauerbetrieb, v.basis.Dauerbetrieb = profil.Dauerbetrieb, profil.Dauerbetrieb
 		v.dauer.Value = profil.Dauerbetrieb
 	}
-	if !v.autoWartet {
-		v.auto.Value, _ = v.autoGemerkt.gilt(z.Autostart, gtx.Now, s.runde)
-	}
-	if !v.launcherWartet {
-		v.launcher.Value, _ = v.launcherGemerkt.gilt(!z.LauncherAus, gtx.Now, s.runde)
-	}
-	if v.launcher.Update(gtx) && !v.launcherWartet {
-		an, jetzt, runde := v.launcher.Value, gtx.Now, s.runde
-		v.launcherWartet, v.launcherFehler = true, ""
-		u.d.aktion("launcher", map[string]bool{"an": an}, func(err error) {
-			v.launcherWartet = false
-			if err != nil {
-				v.launcherFehler = err.Error()
-				return
-			}
-			v.launcherGemerkt.setze(an, jetzt, runde)
-		})
-	}
-
 	if !v.notfallWartet {
 		v.notfall.Value, _ = v.notfallGemerkt.gilt(z.Notfallkopie.Behalten, gtx.Now, s.runde)
 	}
@@ -177,7 +144,6 @@ func (v *hostenAnsicht) layout(gtx layout.Context, u *oberflaeche, s schnappschu
 			v.notfallGemerkt.setze(an, jetzt, runde)
 		})
 	}
-	v.benachAbgleichen(gtx, u, z, s.runde)
 	if v.notfallOrdner.Clicked(gtx) {
 		v.notfallFehler = ""
 		u.d.aktion("notfallordner", nil, func(err error) {
@@ -222,18 +188,6 @@ func (v *hostenAnsicht) layout(gtx layout.Context, u *oberflaeche, s schnappschu
 	v.c2me.Value, v.dauer.Value = v.form.C2ME, v.form.Dauerbetrieb
 	v.uebernahme.Value = !v.form.KeineUebernahme
 
-	if v.auto.Update(gtx) && !v.autoWartet {
-		an, jetzt, runde := v.auto.Value, gtx.Now, s.runde
-		v.autoWartet, v.autoFehler = true, ""
-		u.d.aktion("autostart", map[string]bool{"an": an}, func(err error) {
-			v.autoWartet = false
-			if err != nil {
-				v.autoFehler = err.Error()
-				return
-			}
-			v.autoGemerkt.setze(an, jetzt, runde)
-		})
-	}
 	geaendert := v.form != v.basis
 	if v.verwerfen.Clicked(gtx) {
 		v.form, v.fehler = v.basis, ""
@@ -267,18 +221,12 @@ func (v *hostenAnsicht) layout(gtx layout.Context, u *oberflaeche, s schnappschu
 		return v.profilKarte(gtx, u, z, xb, tb, geaendert)
 	})
 	teile = append(teile, func(gtx layout.Context) layout.Dimensions {
-		return v.windowsKarte(gtx, u)
-	})
-	teile = append(teile, func(gtx layout.Context) layout.Dimensions {
-		return v.benachKarte(gtx, u, z)
-	})
-	teile = append(teile, func(gtx layout.Context) layout.Dimensions {
 		return v.notfallKarte(gtx, u, z.Notfallkopie)
 	})
 	return seite(gtx, &v.liste, teile)
 }
 
-func (v *hostenAnsicht) profilKarte(gtx layout.Context, u *oberflaeche, z *fensterapi.Zustand, xb, tb bereich, geaendert bool) layout.Dimensions {
+func (v *hostAnsicht) profilKarte(gtx layout.Context, u *oberflaeche, z *fensterapi.Zustand, xb, tb bereich, geaendert bool) layout.Dimensions {
 	t := u.th
 	ramText := "Wie viel Arbeitsspeicher der Minecraft-Server bekommt."
 	if z.RAMTotalMB > 0 {
@@ -422,37 +370,6 @@ func weitenWarnung(hostet bool) string {
 	return "Höhere Weiten belasten diesen PC sofort stärker."
 }
 
-func (v *hostenAnsicht) windowsKarte(gtx layout.Context, u *oberflaeche) layout.Dimensions {
-	t := u.th
-	return t.karteAbstand(gtx, 20, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(t.klein("WINDOWS")),
-			layout.Rigid(layout.Spacer{Height: 14}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return schalterZeile(gtx, t, "Mit Windows starten", "wanderwelt startet nach der Anmeldung im Infobereich der Taskleiste.", &v.auto, !v.autoWartet)
-			}),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				if v.autoFehler == "" {
-					return layout.Dimensions{}
-				}
-				return layout.Inset{Top: 8}.Layout(gtx, t.farbig(v.autoFehler, t.f.fehler))
-			}),
-			layout.Rigid(layout.Spacer{Height: 16}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return schalterZeile(gtx, t, "Minecraft-Launcher beim Klick öffnen",
-					"Beim Hosten und Mitspielen öffnet wanderwelt den Minecraft-Launcher. Ist das aus, öffnest du ihn selbst und wählst das Profil wanderwelt; das Profil legt wanderwelt trotzdem an. Gilt für diesen PC.",
-					&v.launcher, !v.launcherWartet)
-			}),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				if v.launcherFehler == "" {
-					return layout.Dimensions{}
-				}
-				return layout.Inset{Top: 8}.Layout(gtx, t.farbig(v.launcherFehler, t.f.fehler))
-			}),
-		)
-	})
-}
-
 // notfallStand: die Zeile unter dem Haken – Datum und Größe der Kopie, dazu
 // der Ort.
 func notfallStand(n fensterapi.Notfallkopie, jetzt time.Time) string {
@@ -473,81 +390,7 @@ func notfallStand(n fensterapi.Notfallkopie, jetzt time.Time) string {
 	return txt
 }
 
-// benachAbgleichen bringt die Schalter der Windows-Hinweise auf den Stand des
-// Zustands und schickt Umlegungen an die Instanz.
-func (v *hostenAnsicht) benachAbgleichen(gtx layout.Context, u *oberflaeche, z *fensterapi.Zustand, runde uint64) {
-	if v.benach == nil {
-		v.benach, v.benachWartet, v.benachGemerkt = map[string]*widget.Bool{}, map[string]bool{}, map[string]*merker[bool]{}
-	}
-	for _, sw := range z.Benachrichtigungen {
-		art := sw.Art
-		b := v.benach[art]
-		if b == nil {
-			b, v.benachGemerkt[art] = new(widget.Bool), new(merker[bool])
-			v.benach[art] = b
-		}
-		if !v.benachWartet[art] {
-			b.Value, _ = v.benachGemerkt[art].gilt(sw.An, gtx.Now, runde)
-		}
-		if b.Update(gtx) && !v.benachWartet[art] {
-			an, jetzt := b.Value, gtx.Now
-			v.benachWartet[art], v.benachFehler = true, ""
-			u.d.aktion("benachrichtigung", map[string]any{"art": art, "an": an}, func(err error) {
-				v.benachWartet[art] = false
-				if err != nil {
-					v.benachFehler = err.Error()
-					return
-				}
-				v.benachGemerkt[art].setze(an, jetzt, runde)
-			})
-		}
-	}
-}
-
-func (v *hostenAnsicht) benachKarte(gtx layout.Context, u *oberflaeche, z *fensterapi.Zustand) layout.Dimensions {
-	t := u.th
-	if len(z.Benachrichtigungen) == 0 {
-		return layout.Dimensions{} // ältere Instanz
-	}
-	discord := "Discord-Kanal der Gruppe: aus"
-	if z.Status != nil && z.Status.DiscordChannel {
-		discord = "Discord-Kanal der Gruppe: an"
-	}
-	zeilen := []layout.FlexChild{
-		layout.Rigid(t.klein("BENACHRICHTIGUNGEN")),
-		layout.Rigid(layout.Spacer{Height: 10}.Layout),
-		layout.Rigid(t.leise("Windows-Hinweise zu dem, was in der Gruppe passiert – auch bei geschlossenem Fenster. " +
-			"Was du selbst auslöst, zeigt wanderwelt nicht doppelt.")),
-	}
-	for _, sw := range z.Benachrichtigungen {
-		b := v.benach[sw.Art]
-		if b == nil {
-			continue
-		}
-		zeilen = append(zeilen,
-			layout.Rigid(layout.Spacer{Height: 14}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return schalterZeile(gtx, t, sw.Titel, sw.Hilfe, b, !v.benachWartet[sw.Art])
-			}))
-	}
-	zeilen = append(zeilen,
-		layout.Rigid(layout.Spacer{Height: 16}.Layout),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return t.trenner(gtx) }),
-		layout.Rigid(layout.Spacer{Height: 12}.Layout),
-		layout.Rigid(t.leise(discord+". Ein Admin kann Meldungen der Gruppe in einen Discord-Kanal schicken lassen.")),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			if v.benachFehler == "" {
-				return layout.Dimensions{}
-			}
-			return layout.Inset{Top: 8}.Layout(gtx, t.farbig(v.benachFehler, t.f.fehler))
-		}),
-	)
-	return t.karteAbstand(gtx, 20, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, zeilen...)
-	})
-}
-
-func (v *hostenAnsicht) notfallKarte(gtx layout.Context, u *oberflaeche, n fensterapi.Notfallkopie) layout.Dimensions {
+func (v *hostAnsicht) notfallKarte(gtx layout.Context, u *oberflaeche, n fensterapi.Notfallkopie) layout.Dimensions {
 	t := u.th
 	return t.karteAbstand(gtx, 20, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,

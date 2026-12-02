@@ -643,6 +643,7 @@ type fakeServer struct {
 	mu           sync.Mutex
 	players      []string
 	prepares     int
+	prepareWorld string // WorldID der letzten PrepareInput
 	starts       int
 	startWorld   string // level.dat beim Start
 	stops        []time.Duration
@@ -706,6 +707,7 @@ func (f *fakeServer) Prepare(_ context.Context, in mcserver.PrepareInput) error 
 	}
 	f.mu.Lock()
 	f.prepares++
+	f.prepareWorld = in.WorldID
 	f.mu.Unlock()
 	return nil
 }
@@ -2569,5 +2571,36 @@ func TestStartAbortAfterMarkerRemovesIt(t *testing.T) {
 	}
 	if _, err := os.Lstat(e.srv.marker); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("Markierungsdatei nach Start-Abbruch noch da: %v", err)
+	}
+}
+
+// Der Host gibt dem Server-Baustein die Weltkennung des geladenen Stands mit (Vorschlag für die
+// Wanderwelt-Welt-ID, siehe mcserver.WeltIDDatei).
+func TestPrepareBekommtWeltkennungDesStands(t *testing.T) {
+	e := newHostEnv(t, []string{"Alex"})
+	if e.head.WorldID == "" {
+		t.Fatal("Test-Stand ohne Weltkennung")
+	}
+	prepared := make(chan struct{})
+	e.srv.onPrepare = func() { close(prepared) }
+	e.start(t)
+	select {
+	case <-prepared:
+	case <-time.After(30 * time.Second):
+		t.Fatal("Prepare wurde nicht aufgerufen")
+	}
+	e.srv.mu.Lock()
+	got := e.srv.prepareWorld
+	e.srv.mu.Unlock()
+	// onPrepare läuft vor dem Eintragen; kurz warten, bis Prepare fertig ist.
+	deadline := time.Now().Add(10 * time.Second)
+	for got == "" && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+		e.srv.mu.Lock()
+		got = e.srv.prepareWorld
+		e.srv.mu.Unlock()
+	}
+	if got != e.head.WorldID {
+		t.Fatalf("Prepare bekam WorldID %q, erwartet %q", got, e.head.WorldID)
 	}
 }

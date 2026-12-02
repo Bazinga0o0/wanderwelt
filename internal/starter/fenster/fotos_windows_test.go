@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,7 +19,9 @@ import (
 // TestBildschirmfotos zeichnet jede Beispielansicht hell und dunkel in
 // 900×620 (100 %) ohne Fenster und legt PNGs ab – zur Durchsicht, kein
 // Vergleich. Nur mit WANDERWELT_FENSTER_FOTOS=<Ordner>; optional
-// WANDERWELT_FENSTER_SKALA (etwa 1.25).
+// WANDERWELT_FENSTER_SKALA (etwa 1.25), WANDERWELT_FENSTER_BREITE (in dp,
+// Standard 900; 720 ist die Mindestbreite) und WANDERWELT_FENSTER_NUR (nur
+// Ansichten, deren Name so beginnt).
 func TestBildschirmfotos(t *testing.T) {
 	dir := os.Getenv("WANDERWELT_FENSTER_FOTOS")
 	if dir == "" {
@@ -35,7 +38,16 @@ func TestBildschirmfotos(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	sz := image.Pt(int(900*skala), int(620*skala))
+	breite := 900
+	if b := os.Getenv("WANDERWELT_FENSTER_BREITE"); b != "" {
+		n, err := strconv.Atoi(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		breite = n
+	}
+	nur := os.Getenv("WANDERWELT_FENSTER_NUR")
+	sz := image.Pt(int(float32(breite)*skala), int(620*skala))
 	win, err := headless.NewWindow(sz.X, sz.Y)
 	if err != nil {
 		t.Fatal(err)
@@ -45,6 +57,9 @@ func TestBildschirmfotos(t *testing.T) {
 	jetzt := time.Now()
 	var ops op.Ops
 	for _, a := range beispielAnsichten(jetzt) {
+		if !strings.HasPrefix(a.name, nur) {
+			continue
+		}
 		for _, dunkel := range []bool{false, true} {
 			u := testOberflaeche(t, dunkel, a, jetzt)
 			// Zweimal: Klicks/Zustände des ersten Bildes wirken im zweiten.

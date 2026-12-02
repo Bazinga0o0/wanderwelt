@@ -54,6 +54,14 @@ jobs:
       # eingecheckt; hier nichts erzeugen: GoReleaser baut nur aus einem
       # sauberen Arbeitsbaum.
 
+      # Text des GitHub-Releases: der Abschnitt dieser Version aus dem Changelog
+      # des Starters (internal/starter/changelog/CHANGELOG.md). Fehlt er, scheitert
+      # das Release hier, bevor etwas gebaut wird. bin/ ist git-ignoriert.
+      - name: Release-Text aus dem Changelog
+        env:
+          TAG: ${{ github.ref_name }}
+        run: sh tools/release-notes.sh "${TAG#v}" bin/release/notes.md
+
       - name: goreleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
@@ -61,6 +69,6 @@ jobs:
           # Genaue Version, kein Bereich: Ein neues GoReleaser-Release ändert
           # nicht, wie ein Tag gebaut wird, bis diese Zeile geändert ist.
           version: "v2.20.2"
-          args: release --clean
+          args: release --clean --release-notes=bin/release/notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

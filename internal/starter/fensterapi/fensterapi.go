@@ -22,12 +22,18 @@
 //	GET  /v1/welten          → api.WorldList (JSON; jedes Mitglied)
 //	GET  /v1/entdecken[?neu=1] → Entdecken (JSON): gelistete Gruppen der tunnel-Server
 //	POST /v1/{gruppe|entdeckenbeitritt} = {"id": …} bzw. {"url": …, "name": …}
-//	POST /v1/{play|beenden|beendenohne|import|profil|autostart|launcher|zurueckholen|speicher|rolle|mcname|beitritt|logordner|benachrichtigung}
+//	POST /v1/{play|beenden|beendenohne|import|profil|autostart|launcher|neuigkeiten|zurueckholen|speicher|rolle|mcname|beitritt|logordner|benachrichtigung}
 //	POST /v1/{welt|weltneu|weltaendern|weltloeschen}
+//	GET  /v1/clientprofile[?neu=1], POST /v1/{clientwahl|fabricinstall|clientordner}
+//	     (Launcher- und Profilwahl für die Client-Mods, siehe clientwahl.go)
+//	GET  /v1/clientmods[?neu=1], POST /v1/clientmods/{plan|anwenden}
+//	     (Katalog, Rückfrage und Ausführung der Client-Mods, siehe clientmods.go)
 //
 // Körper der Aktionen (JSON): import = {"dir": …, "ohne_spielerdatei":
 // bool}; profil = api.Profile; autostart = {"an": bool}; launcher = {"an":
-// bool} („Minecraft-Launcher beim Klick öffnen“, je PC; Antwort {"an": bool}); zurueckholen =
+// bool} („Minecraft-Launcher beim Klick öffnen“, je PC; Antwort {"an": bool});
+// neuigkeiten = {"version": "0.1.11"} (Neuigkeiten bis dahin gesehen, je PC, nur
+// vorwärts; Antwort {"gesehen": …}); zurueckholen =
 // api.RestoreRequest; speicher = api.BudgetRequest; rolle = {"id": …,
 // "admin": bool, "op": bool}; mcname = {"id": …, "name": …}; beitritt = {"id": …, "annehmen": bool}
 // (id: Kennung des Mitglieds bzw. der Anfrage; Beitrittsanfrage annehmen oder
@@ -87,8 +93,11 @@ type Zustand struct {
 	// LauncherAus: „Minecraft-Launcher beim Klick öffnen“ ist ausgeschaltet
 	// (gilt je PC). Umgekehrt benannt, damit der Nullwert der Standard (an)
 	// ist, auch gegenüber einer älteren Instanz, die das Feld nicht kennt.
-	LauncherAus  bool
-	Notfallkopie Notfallkopie
+	LauncherAus bool
+	// NeuigkeitenGesehen: neueste Version, deren Neuigkeiten dieser PC im
+	// Fenster geöffnet hat (leer: noch nie; je PC).
+	NeuigkeitenGesehen string
+	Notfallkopie       Notfallkopie
 	// Gruppencode: Beitritts-Code dieser Gruppe (nur öffentliche Adressen,
 	// nie ein Token) zum Weitergeben; leer: nicht möglich.
 	Gruppencode string
@@ -110,6 +119,12 @@ type Zustand struct {
 	// Admins auch die nur für sie). Ob die Gruppe einen Discord-Kanal hat,
 	// steht in Status.DiscordChannel (nie die Adresse).
 	Benachrichtigungen []BenachSchalter `json:",omitempty"`
+	// ClientWahl: gewählter Launcher und gewähltes Profil für die Client-Mods
+	// (je PC) samt Ergebnis der letzten Prüfung (clientwahl.go).
+	ClientWahl ClientWahl
+	// ClientMods: Katalog und Zustand der Client-Mods samt laufender Aktion
+	// (clientmods.go); nur das zuletzt Ausgewertete, nie frisch von der Platte.
+	ClientMods ClientMods
 }
 
 // BenachSchalter ist ein Schalter der Windows-Hinweise: Art ist der
@@ -133,7 +148,7 @@ type WeltZustand struct {
 	Sperre   string
 }
 
-// Notfallkopie ist der Stand der Notfallkopie dieses PCs (Reiter Hosten).
+// Notfallkopie ist der Stand der Notfallkopie dieses PCs (Einstellungen › Host).
 type Notfallkopie struct {
 	Behalten         bool      // Haken „Notfallkopie behalten“
 	Vorhanden        bool      // der Ordner mit der Kopie liegt da

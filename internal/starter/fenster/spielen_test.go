@@ -68,17 +68,15 @@ func TestSpielenKnopfKlickSchicktPlay(t *testing.T) {
 }
 
 // Die Einstellung „Minecraft-Launcher beim Klick öffnen“ liegt auf dem Reiter
-// Hosten neben „Mit Windows starten“: Standard an (Zustand ohne
+// Einstellungen › Client: Standard an (Zustand ohne
 // LauncherAus), ein Klick schickt die Aktion „launcher“ mit dem neuen Wert
 // und springt danach nicht auf den alten Stand zurück.
 func TestLauncherSchalter(t *testing.T) {
 	jetzt := time.Date(2026, 11, 23, 15, 30, 0, 0, time.Local)
 	z := beispielZustand(jetzt, false, false)
-	b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z}, reiterHosten)
+	b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z}, reiterClient)
 	b.bild()
-	b.u.hosten.liste.Position.First = 1 // die Karte „Windows“ (die Liste zeichnet nur Sichtbares)
-	b.bild()
-	sw := &b.u.hosten.launcher
+	sw := &b.u.client.launcher
 	if !sw.Value {
 		t.Fatal("Standard: Schalter nicht an")
 	}
@@ -97,16 +95,16 @@ func TestLauncherSchalter(t *testing.T) {
 	for range 3 {
 		b.bild() // der Zustand zeigt noch „an“
 	}
-	if b.u.hosten.launcher.Value {
+	if b.u.client.launcher.Value {
 		t.Error("Schalter sprang auf den alten Stand zurück")
 	}
 
 	// Zustand mit ausgeschalteter Einstellung: Schalter aus.
 	aus := beispielZustand(jetzt, false, false)
 	aus.LauncherAus = true
-	b2 := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: aus}, reiterHosten)
+	b2 := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: aus}, reiterClient)
 	b2.bild()
-	if b2.u.hosten.launcher.Value {
+	if b2.u.client.launcher.Value {
 		t.Fatal("Zustand LauncherAus: Schalter an")
 	}
 }

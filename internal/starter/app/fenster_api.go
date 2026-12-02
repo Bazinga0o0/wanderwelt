@@ -64,7 +64,8 @@ const (
 	aktionImport        = "import"
 	aktionProfil        = "profil"
 	aktionAutostart     = "autostart"
-	aktionLauncher      = "launcher" // „Minecraft-Launcher beim Klick öffnen“ (je PC)
+	aktionLauncher      = "launcher"    // „Minecraft-Launcher beim Klick öffnen“ (je PC)
+	aktionNeuigkeiten   = "neuigkeiten" // Neuigkeiten bis zu dieser Version gesehen (je PC)
 	aktionZurueckholen  = "zurueckholen"
 	aktionSpeicher      = "speicher"
 	aktionRolle         = "rolle"
@@ -166,6 +167,10 @@ func (a *App) ansicht(w http.ResponseWriter, r *http.Request, name string) {
 		a.karteAnsicht(w, r, name)
 	case "speicherstaende":
 		a.speicherstaende(w, r)
+	case "clientprofile":
+		a.clientProfileAnsicht(w, r)
+	case "clientmods":
+		a.clientModsAnsicht(w, r)
 	case "log":
 		logAnsicht(w, r)
 	default:
@@ -178,13 +183,21 @@ func (a *App) ansicht(w http.ResponseWriter, r *http.Request, name string) {
 // mit dem Ergebnis; Fehler als 4xx bzw. 5xx mit {"fehler": …}.
 func (a *App) aktion(w http.ResponseWriter, r *http.Request, name string, body []byte) {
 	switch name {
-	case aktionBeenden, aktionBeendenOhne, aktionImport, aktionProfil, aktionAutostart, aktionLauncher, aktionZurueckholen,
+	case aktionBeenden, aktionBeendenOhne, aktionImport, aktionProfil, aktionAutostart, aktionLauncher, aktionNeuigkeiten, aktionZurueckholen,
 		aktionSpeicher, aktionRolle, aktionLogordner, aktionFehlerbericht, aktionMcName, aktionBeitritt, aktionNotfall, aktionNotfallOrdner, aktionGruppe, aktionEntdeckenBeitritt,
 		aktionWelt, aktionWeltNeu, aktionWeltAendern, aktionWeltLoeschen, aktionFortsetzen, aktionBenach:
 		log.Printf("Fenster: %s", name)
 	case fensterapi.AktionServerliste, fensterapi.AktionSpielregel, fensterapi.AktionBefehl:
 		log.Printf("Fenster: %s", name)
 		a.serverAktion(w, r, name, body)
+		return
+	case aktionClientWahl, aktionFabricInstall, aktionClientOrdner:
+		log.Printf("Fenster: %s", name)
+		a.clientAktion(w, r, name, body)
+		return
+	case fensterapi.AktionClientModsPlan, fensterapi.AktionClientModsAnwenden:
+		log.Printf("Fenster: %s", name)
+		a.clientModsAktionVerteilen(w, r, name, body)
 		return
 	default:
 		http.Error(w, "unbekannte Aktion", http.StatusNotFound)
@@ -274,6 +287,20 @@ func (a *App) aktion(w http.ResponseWriter, r *http.Request, name string, body [
 		}
 		log.Printf("Minecraft-Launcher beim Klick öffnen: %s (Fenster)", onOff(req.An))
 		antwortJSON(w, http.StatusOK, map[string]bool{"an": launcherOeffnenAn()})
+	case aktionNeuigkeiten:
+		var req struct {
+			Version string `json:"version"`
+		}
+		if err := json.Unmarshal(body, &req); err != nil {
+			antwortFehler(w, http.StatusBadRequest, "Neuigkeiten: Körper nicht lesbar: "+err.Error())
+			return
+		}
+		if err := setNeuigkeitenGesehen(req.Version); err != nil {
+			log.Printf("Fenster: Neuigkeiten gesehen (%q): %v", req.Version, err)
+			antwortFehler(w, http.StatusBadRequest, "Die Version lässt sich nicht merken: "+err.Error())
+			return
+		}
+		antwortJSON(w, http.StatusOK, map[string]string{"gesehen": neuigkeitenGesehen()})
 	case aktionZurueckholen:
 		var req api.RestoreRequest
 		if err := json.Unmarshal(body, &req); err != nil || req.WorldID == "" || req.Number <= 0 {
@@ -478,6 +505,9 @@ func (a *App) zustand() fensterapi.Zustand {
 	z.RAMTotalMB = ramTotalMB()
 	z.Autostart = autostartOn()
 	z.LauncherAus = !launcherOeffnenAn()
+	z.ClientWahl = a.clientWahlZustand()
+	z.ClientMods = a.clientModsZustand()
+	z.NeuigkeitenGesehen = neuigkeitenGesehen()
 	z.Notfallkopie = a.notfallZustand()
 	z.Hinweise = a.hinweise.abfrage(fensterNow())
 	z.Fortsetzen = a.fortZustand()

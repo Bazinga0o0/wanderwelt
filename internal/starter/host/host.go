@@ -1297,6 +1297,7 @@ func (s *Session) startupOp(ctx context.Context) (r startResult) {
 	err = s.d.Server.Prepare(ctx, mcserver.PrepareInput{
 		Dir:          s.dir,
 		WorldDirName: WorldName,
+		WorldID:      head.WorldID,
 		Paths:        s.d.Paths,
 		Settings:     *hs,
 		Profile:      s.d.Profile,

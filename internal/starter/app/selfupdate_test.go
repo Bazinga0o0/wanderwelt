@@ -55,6 +55,9 @@ func newSUCoord(t *testing.T, rel *api.StarterRelease) *suCoord {
 	manifest := "minecraft_version: \"26.2\"\n"
 	if rel != nil {
 		manifest += fmt.Sprintf("starter:\n  version: %q\n  url: %q\n  sha256: %q\n  size: %d\n", rel.Version, rel.URL, rel.SHA256, rel.Size)
+		if !rel.Ab.IsZero() {
+			manifest += "  ab: " + rel.Ab.Format(time.RFC3339) + "\n"
+		}
 	}
 	path := filepath.Join(dir, "manifest.yaml")
 	if err := os.WriteFile(path, []byte(manifest), 0o644); err != nil {

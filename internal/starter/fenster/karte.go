@@ -86,19 +86,6 @@ func aktiveGruppe(z *fensterapi.Zustand) string {
 	return "gruppe"
 }
 
-// reiterZulaessig: Gibt es den Reiter r für diesen Zustand? (Reiter nur für
-// Admins, Reiter Karte nur mit Kartenstand der gewählten Welt.)
-func reiterZulaessig(r reiter, admin bool, z *fensterapi.Zustand) bool {
-	switch {
-	case nurAdmin(r):
-		return admin
-	case r == reiterKarte:
-		_, info := karteInfoFuer(z)
-		return info != nil
-	}
-	return true
-}
-
 // karteAnsicht ist der Zustand des Reiters. Alles darin gehört der
 // Fenster-Goroutine; die Sitzung hat ihren eigenen Schutz.
 type karteAnsicht struct {

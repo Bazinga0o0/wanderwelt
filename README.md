@@ -67,8 +67,8 @@ Spielen:
   Minecraft-Launcher und sagt in einem Hinweis, mit welcher Adresse du dich
   verbindest. Im Launcher das Profil „wanderwelt“ wählen. War der Launcher
   schon offen, ihn einmal neu starten, damit er das Profil sieht. Willst du
-  den Launcher selbst öffnen, schaltest du im Fenster (Reiter Hosten, neben
-  „Mit Windows starten“) „Minecraft-Launcher beim Klick öffnen“ aus; das
+  den Launcher selbst öffnen, schaltest du im Fenster (Einstellungen › Client)
+  „Minecraft-Launcher beim Klick öffnen“ aus; das
   Profil legt wanderwelt trotzdem an. Die Einstellung gilt für diesen PC
   (`einstellungen.json` im Datenordner), nicht je Gruppe.
 - Bist du der Host, läuft der Server auf deinem PC. „Spiel für mich
@@ -110,12 +110,15 @@ Speicher mehr; wanderwelt läuft im Infobereich weiter.
   „Welt übernehmen“ machst du einen Einzelspieler-Speicherstand zur
   Gruppenwelt. Admins sehen bei jedem Stand „Zurückholen“ und das
   Speicherbudget („Budget ändern“).
-- **Hosten**: Arbeitsspeicher und Sichtweite des Servers auf diesem PC, C2ME,
-  Autostart mit Windows, „Minecraft-Launcher beim Klick öffnen“, Dauerbetrieb
-  und „Darf das Hosten übernehmen“, dazu
-  die Schalter der [Benachrichtigungen](#benachrichtigungen). Die
-  Leistungswerte gelten ab dem nächsten Serverstart; „Darf das Hosten
-  übernehmen“ gilt sofort, auch während du mitspielst.
+- **Einstellungen** mit drei Unterreitern:
+  - **Host**: Arbeitsspeicher und Sichtweite des Servers auf diesem PC, C2ME,
+    Dauerbetrieb und „Darf das Hosten übernehmen“, dazu die Notfallkopie. Die
+    Leistungswerte gelten ab dem nächsten Serverstart (Sicht- und
+    Simulationsweite sofort); „Darf das Hosten übernehmen“ gilt sofort, auch
+    während du mitspielst.
+  - **Benachrichtigungen**: die Schalter der [Benachrichtigungen](#benachrichtigungen).
+  - **Client**: „Mit Windows starten“ und „Minecraft-Launcher beim Klick
+    öffnen“ (beides gilt für diesen PC und wirkt sofort).
 - **Entdecken**: Gruppen, die der Tunnel-Server deiner Gruppen auflistet
   (Betreiber entscheiden, welche; nicht gelistete, private Gruppen erreichst
   du nur mit dem Gruppencode). Je Gruppe siehst du Titel, Beschreibung,
@@ -186,6 +189,82 @@ Spieler und keine Positionen**.
   holt Manifest und Kacheln mit dem Token der Gruppe vom Koordinator. Das
   Token sieht das Fenster nie und es steht in keinem Log.
 
+### Client-Mods (Fernsicht und schnellere Darstellung)
+
+Freiwillig und nur für dich: wanderwelt kann Mods in den Mods-Ordner deines
+Launcher-Profils legen (Standard-Minecraft-Launcher, Modrinth App oder Laby
+Client; das Profil wählst du unter Einstellungen › Client). Wer sie nicht
+installiert, spielt wie bisher. Der Katalog (Stand 26.2):
+
+| Mod | wofür | Standard |
+|---|---|---|
+| Fabric API | Grundbaustein der meisten Mods | an |
+| Sodium | schnellere Darstellung (Kern der Fernsicht) | an |
+| Distant Horizons | Fernsicht weit über die Sichtweite hinaus (Kern der Fernsicht) | an |
+| Nvidium | noch schnellere Darstellung mit Mesh-Shadern; nur mit erkannter NVIDIA-Karte ab GTX 16xx/RTX 20xx, abschaltbar | an bei NVIDIA |
+| Iris Shaders | Shader-Pakete (optional) | aus |
+| Wanderwelt Fernsicht (lodsync) | füllt Distant Horizons mit dem neuesten Stand der Welt vom Server | an |
+
+Wie es arbeitet:
+
+- **Nichts ohne Rückfrage.** Vor jeder Änderung listet wanderwelt jede Datei,
+  die es anlegt, ersetzt, ein- oder ausschaltet oder löscht, samt Download-Größe;
+  erst nach „Ja“ geschieht etwas. Abhängigkeiten (etwa Fabric API für Sodium)
+  kommen von selbst dazu.
+- **Nur eigene Dateien.** Was wanderwelt installiert hat, steht in
+  `.wanderwelt-mods.json` im Mods-Ordner. Alles andere im Ordner bleibt
+  unberührt, auch wenn es dieselbe Mod ist.
+- **Schon vorhanden?** Hast du Sodium & Co. schon (gleicher Inhalt), legt
+  wanderwelt nichts Zweites an und zeigt „bereits vorhanden (mitgenutzt)“;
+  diese Datei gehört dir und wird nie ein- oder ausgeschaltet oder gelöscht. Liegt
+  schon eine **andere Version derselben Mod** im Ordner, legt wanderwelt seine
+  nicht dazu (zwei Jars derselben Mod starten nicht) und zeigt „andere Version
+  vorhanden (v…)“, mit Warnung, wenn sie für Distant Horizons, Nvidium oder
+  Iris zu alt ist. Ist nur der **Dateiname** belegt (anderer Inhalt), bekommt
+  die eigene Datei das Suffix `_wanderwelt` vor `.jar`.
+- **Ausschalten statt löschen.** Ausschalten benennt `x.jar` in
+  `x.jar.disabled` um (wie die Modrinth App); Einschalten macht es rückgängig.
+  Entfernen löscht nur eigene Dateien.
+- **Läuft Minecraft**, sind die Jars gesperrt: wanderwelt ändert dann nichts
+  an ihnen, merkt sich Ausschalten, Einschalten und Entfernen und holt sie nach,
+  sobald die Datei frei ist (beim nächsten Einlesen oder Start); das zeigt das
+  Fenster an. Nie bleibt eine halb geschriebene Datei zurück: geschrieben wird
+  in eine Temp-Datei im selben Ordner, SHA-512 und Größe werden geprüft, erst
+  dann wird umbenannt.
+- **Nvidium und Shader:** Mit aktiven Shadern arbeitet Nvidium nicht, Sodium
+  übernimmt automatisch. Die Grafikkarten-Erkennung ist nur ein Vorschlag
+  (Notebooks mit Intel und NVIDIA nutzen für Minecraft oft die Intel-Karte).
+- Mods von Modrinth lädt wanderwelt nur von `cdn.modrinth.com` und nur mit
+  geprüftem Hash; die Wanderwelt-eigene Mod liefert der Koordinator.
+
+**Im Fenster** (Einstellungen › Client, unter der Wahl von Launcher und Profil):
+
+- Die **Mod-Bibliothek** zeigt den Katalog nach Kategorie (Kern, Darstellung,
+  Shader, Wanderwelt) mit Name, Beschreibung, Version, Größe, Haken und Status:
+  *an/aus*, *mitgenutzt*, *andere Version vorhanden (v…)*, *Update*, *nicht
+  verfügbar*. Warnungen, Hinweise des Katalogs (etwa zu Nvidium und Shadern) und
+  der Grund bei nicht wählbaren Einträgen stehen dabei. Die erkannte Grafikkarte
+  steht in einer eigenen Karte; Nvidium bleibt für diesen PC abschaltbar.
+- **Haken ändern nichts sofort.** Haken setzen, „Änderungen prüfen“, dann zeigt
+  eine Rückfrage jede Datei (anlegen, ersetzen, ein-/ausschalten, löschen), die
+  Download-Größe, Konflikte, Warnungen, Dateinamen mit `_wanderwelt` und den neuen
+  Ordner. Erst „Durchführen“ schickt genau diesen Plan. Gibt es nichts zu tun,
+  steht nur ein Hinweis da; geänderte Haken werden dann ohne Dateiänderung
+  gemerkt. „Datei entfernen“ (löschen) ist eine eigene Aktion je eigener Datei,
+  sonst wird nur ausgeschaltet.
+- **Fortschritt** (Schritt x von y, Text, geladene Menge) und das Ergebnis je
+  Schritt kommen aus dem Zustand der Instanz; solange eine Änderung läuft, sind
+  Haken und Knöpfe gesperrt. Änderungen an gesperrten Dateien („wird beim nächsten
+  Start angewendet“) stehen getrennt als „Wartet auf den nächsten Start“.
+- Der Mods-Ordner wird **nicht im Takt** des Zustands gelesen, sondern beim
+  Öffnen des Reiters, nach einem Profilwechsel, nach dem Ende einer Änderung und
+  auf „Neu einlesen“.
+
+Stand: Kern (Katalog, Plan, Installation, Zustand), die lokale
+Schnittstelle (`GET /v1/clientmods`, `POST /v1/clientmods/plan` und `/anwenden`)
+und die Oberfläche im Fenster sind fertig und getestet. Aufbau, Konfliktregeln
+und Sicherheitsmaßnahmen stehen in der internen Entwurfsdokumentation.
+
 ### Benachrichtigungen
 
 wanderwelt kann dir Bescheid sagen, was in der Gruppe passiert, auch wenn das
@@ -193,8 +272,8 @@ Fenster zu ist. Es gibt zwei Wege: Windows-Hinweise auf deinem PC (du stellst
 sie selbst ein) und, wenn euer Admin es eingerichtet hat, einen Discord-Kanal
 für die ganze Gruppe.
 
-**Windows-Hinweise** stellst du im Fenster auf dem Reiter **Hosten** im Bereich
-„Benachrichtigungen“ ein, ein Schalter je Ereignis; sie gelten für diese
+**Windows-Hinweise** stellst du im Fenster unter **Einstellungen › Benachrichtigungen**
+ein, ein Schalter je Ereignis; sie gelten für diese
 Gruppe auf diesem PC (gespeichert in `benachrichtigungen.json` im Ordner der
 Gruppe). Standard:
 
@@ -392,7 +471,7 @@ Schnittstelle des Koordinators:
 |---|---|
 | du selbst | deine eigene Adresse (Einrichtung, „Ich“) |
 | andere Mitglieder | deinen Minecraft-Namen und deine Kennung |
-| Admins | deinen Minecraft-Namen und deine Kennung (Reiter Mitglieder, Beitrittsanfragen, Server), nicht deine Adresse |
+| Admins | deinen Minecraft-Namen und deine Kennung (Admin › Mitglieder, Beitrittsanfragen, Server), nicht deine Adresse |
 | Serverbetreiber | alles, auch die Adresse zu jeder Kennung (`mitglied liste`) |
 
 Die **Kennung** ist ein 16-stelliger Hex-Wert (zum Beispiel `9d3b71c8a05e24f6`),
@@ -406,15 +485,15 @@ die Kennung steht klein daneben. Brauchst du die Adresse (etwa um ein Konto bei
 tunnel zu prüfen, oder weil jemand noch keinen Minecraft-Namen hat), nenne dem
 Serverbetreiber die Kennung: Er sucht sie mit `mitglied liste` heraus.
 
-### Server-Einstellungen (Reiter „Server“, nur Admins)
+### Server-Einstellungen (Admin › Server, nur Admins)
 
-Statt einer Konsole verwaltet ein Admin im Reiter „Server“:
+Statt einer Konsole verwaltet ein Admin unter Admin › Server:
 
 - **Whitelist**: Mitglieder stehen immer darauf (hinzufügen/entfernen nur
   über die Mitgliederliste). Zusätzlich lassen sich **Gäste** eintragen –
   Spieler ohne Mitgliedschaft, die mitspielen dürfen, wenn jemand hostet.
 - **Ops**: Op wird nur, wer auf der Whitelist steht. Für Mitglieder ist es
-  dasselbe Op-Recht wie im Reiter „Mitglieder“.
+  dasselbe Op-Recht wie unter Admin › Mitglieder.
 - **Banns**: Gebannte kommen nie herein, auch Mitglieder nicht (sie bleiben
   Mitglied). Ein gebannter Gast fällt von Whitelist und Ops. Sich selbst
   bannen geht nicht.
@@ -554,6 +633,17 @@ go run github.com/goreleaser/goreleaser/v2@v2.20.2 release --snapshot --clean
 Das zweite baut alles nach `dist/` (git-ignoriert), ohne etwas
 hochzuladen. Mit make: `make release-check`, `make snapshot`.
 
+Die Neuigkeiten, die der Starter im Fenster zeigt, stehen in
+`internal/starter/changelog/CHANGELOG.md` (je Version `- Neu:`, `- Besser:`,
+`- Behoben:`, neueste oben). Vor dem Taggen kommt dort der Eintrag der neuen
+Version hinein; `make changelog-check VERSION_TAG=0.5.0` prüft, dass er
+vorhanden und der neueste ist (derselbe Test, der gewöhnlich im CI läuft,
+mit `WANDERWELT_RELEASE_VERSION=0.5.0`). Derselbe Abschnitt ist der Text des
+GitHub-Releases: Der Release-Workflow schneidet ihn mit `tools/release-notes.sh`
+aus der Datei (fehlt er, scheitert das Release) und übergibt ihn GoReleaser mit
+`--release-notes`; die Commit-Liste von GoReleaser (`changelog:` oben) kommt
+dann nicht mehr in den Release-Text.
+
 ## Starter `wanderwelt.exe`
 
 Bauen ohne make (GUI-Programm, kein Konsolenfenster beim Tray):
@@ -590,7 +680,7 @@ Port als `-<port>`) mit `gruppe.yaml` (mit Token), `state.json`, `profil.yaml`,
 `tunnel.yaml` (mit Token), `notfallkopie.json`, `server/` und `verworfen-*`.
 Das Einzel-Layout früherer Versionen (alles direkt im Datenordner) wird beim
 Start einmalig dorthin verschoben, nur per Umbenennen, mit Rücknahme bei
-einem Fehler. Entscheidungen und Grenzen:
+einem Fehler. Entscheidungen und Grenzen stehen in der internen Dokumentation.
 Autostart: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\wanderwelt`.
 
 Der Reiter „Entdecken“ fragt `GET <web_url>/api/v1/directory` des
@@ -612,6 +702,26 @@ Release-Versionen aktualisieren sich selbst über den Koordinator
 (Selbst-Update, `internal/starter/app/selfupdate.go`; ausrollen:
 „Starter-Update ausrollen“ unter Koordinator):
 
+- Sofort-Hinweis über den Status: Der Koordinator hängt an die Status-Antwort
+  (`GET /v1/status`, die jeder Starter alle 30 Sekunden holt) das optionale
+  Feld `starter` mit `version` und `sha256` des Manifest-Eintrags `starter`
+  (nur diese zwei Felder, plus optional `ab`; nichts Personenbezogenes), und
+  zwar nur, wenn das ausgelieferte Manifest einen auslieferbaren `starter`
+  nennt. Ist die gemeldete Version neuer als die eigene (nur
+  Release-Versionen), stößt der Starter die Prüfung unten gleich an, statt
+  bis zu 6 Stunden zu warten, ohne zusätzliche Anfrage und höchstens einmal je
+  gemeldetem Stand (SHA-256) und Prozess; es läuft nie zugleich eine zweite
+  Prüfung. Der Hinweis ist nur der Anstoß: geladen und geprüft wird über das
+  Manifest wie bisher. Hostet der PC gerade, ist das Update damit
+  **vorgemerkt**: die Datei wird schon geladen und geprüft, dann wartet der
+  Starter, bis der PC frei ist (Hash noch einmal, dann Übergabe); im Fenster
+  muss niemand etwas tun. Optional `ab: 2026-12-02T02:00:00+01:00` im
+  Manifest-Eintrag `starter`: vor dieser Zeit lädt und übergibt kein neuer
+  Starter etwas (etwa um ein Update erst nachts freizugeben; nach `ab` genügt
+  der nächste Status-Abruf). Starter vor dieser Erweiterung kennen `ab` und das
+  Statusfeld nicht und aktualisieren sich wie bisher alle 6 Stunden. Es gibt
+  keinen eigenen Admin-Endpunkt: der Admin stellt das Manifest wie sonst
+  (Rollout-Warteschlange).
 - Beim Start und dann alle 6 Stunden holt der Starter das Manifest. Nennt es
   unter `starter` eine größere Version als die eigene, lädt er die exe über
   den angemeldeten Koordinator-Client nach
@@ -762,7 +872,7 @@ früher. „Hosten ohne Weitergabe
 beenden“ (Tray-Menü und Start-Reiter, nur als Host) stoppt den Server wie
 früher für alle. Ein PC meldet dem Koordinator alle 5 s, dass er übernehmen
 kann, solange er mitspielt oder im Dauerbetrieb untätig ist; Standard ist an.
-Abgeschaltet wird das im Reiter Hosten mit „Darf das Hosten übernehmen“
+Abgeschaltet wird das unter Einstellungen › Host mit „Darf das Hosten übernehmen“
 (`keine_uebernahme: true` in `profil.yaml`). Die Übergabe braucht einen
 Koordinator mit `handover_ports`; teilnehmen können nur PCs mit neuer exe.
 Ältere Starter melden keine Bereitschaft und kommen nicht als Kandidat in
@@ -798,7 +908,7 @@ Sitzung; Zuschlag-Rückgabe und Übergabe warten nicht darauf. Eine
 und erklärt die Nutzung: den Ordner nach `.minecraft\saves` kopieren
 (Einzelspieler) oder in einen neuen Koordinator mit „Welt übernehmen“ laden.
 
-Der Haken „Notfallkopie behalten“ (Reiter Hosten, Standard an) gilt pro PC und
+Der Haken „Notfallkopie behalten“ (Einstellungen › Host, Standard an) gilt pro PC und
 steht lokal in `notfallkopie.json` im Datenverzeichnis, nicht beim
 Koordinator. Darunter stehen Datum und Größe der Kopie und der Knopf „Ordner
 öffnen“. Ohne Haken entsteht keine neue Kopie; eine vorhandene bleibt liegen.
@@ -926,7 +1036,7 @@ wanderwelt-koordinator wartung ende
 ### Gesundheit (nur Admins)
 
 `GET /v1/health` (nur Admins, sonst 403) liefert, wofür man sonst ins Log
-schaut; das Fenster zeigt es im Reiter „Zustand“. Der Koordinator rechnet die
+schaut; das Fenster zeigt es unter Admin › Zustand. Der Koordinator rechnet die
 Warnungen selbst (Paket `internal/koord/gesundheit`), jede mit Stufe `info`,
 `warnung` oder `fehler` und deutschem Text; die Ampel (`status`: `ok`,
 `warnung`, `fehler`) ist die höchste Stufe, `info` zählt als OK.
@@ -1309,7 +1419,7 @@ sondern in Überlagerungen in `data_dir` (atomar, 0600, Besitzer
   einer, den Mojang nicht kennt, und einer, der schon einem anderen Mitglied
   gehört; antwortet Mojang nicht, 503. Ein selbst gemeldeter Name gilt nur,
   solange in der Konfiguration keiner steht; einer vom Admin gilt immer.
-  Im Fenster (Reiter Mitglieder, nur Admins) steht neben jedem Namen „ändern“:
+  Im Fenster (Admin › Mitglieder, nur Admins) steht neben jedem Namen „ändern“:
   Eingabe mit Prüfung (3 bis 16 Zeichen, `A-Z a-z 0-9 _`), bei Ablehnung zeigt
   das Fenster den Text des Koordinators. Bei der Einrichtung und beim Start
   fragt der Starter selbst nach dem Namen (erkannt aus dem Minecraft-Launcher,
@@ -1332,7 +1442,7 @@ sondern in Überlagerungen in `data_dir` (atomar, 0600, Besitzer
   (bei gleicher E-Mail gewinnt die Konfiguration). Rollen und Namen darauf
   laufen wie bei allen Mitgliedern über `roles.json` und `names.json`.
 
-Im Fenster ändern Admins die Rollen im Reiter Mitglieder (sofort wirksam; ein
+Im Fenster ändern Admins die Rollen unter Admin › Mitglieder (sofort wirksam; ein
 laufender Server gleicht Whitelist und Ops nach dem nächsten Lebenszeichen
 an) und das Speicherbudget im Reiter Welt. Minecraft-Namen setzt ein Admin
 über `PUT /v1/members/{email}/minecraft`.
@@ -1476,6 +1586,44 @@ configs:
 - Der Koordinator muss zuerst aktualisiert werden: Ein älterer kennt den
   Schlüssel `configs` nicht und lädt so ein Manifest nicht.
 
+### Client-Mods im Manifest (`client_mods`)
+
+Der optionale Abschnitt `client_mods` ist der Katalog der Client-Mods (Reiter
+„Client-Mods“ im Fenster, siehe „Client-Mods“ bei den Mitspielern). Ohne ihn
+benutzen die Starter ihren eingebauten Katalog (Minecraft 26.2: Fabric API,
+Sodium 0.9.2, Distant Horizons 3.3.3, Nvidium 0.4.4-beta6, Iris 1.11.4; die
+Wanderwelt-Mod lodsync ist darin „nicht verfügbar, bis der Koordinator sie
+nennt“). Felder und ein Beispiel: `deploy/manifest.example.yaml`.
+
+```yaml
+client_mods:
+  - id: lodsync
+    name: Wanderwelt Fernsicht (lodsync)
+    kategorie: wanderwelt          # kern | render | shader | wanderwelt
+    mc_version: "26.2"
+    version: "0.2.0"
+    url: "wanderwelt:wanderwelt-lodsync-26.2-0.2.0.jar"
+    sha512: "<128 Hex-Zeichen>"
+    mod_id: wanderwelt-lodsync     # Fabric-Mod-ID der Datei
+    abhaengig_von: [fabric-api, distanthorizons]
+    voreinstellung: an
+```
+
+- `url`: `https://cdn.modrinth.com/data/…` (nur dieser Host; `sha512` und `size`
+  Pflicht, Werte aus der Modrinth-API) oder `wanderwelt:<datei>` (Datei in
+  `<data_dir>/artifacts/`, Hash bilden wie bei den Mods:
+  `sha512sum <datei>`).
+- Der Koordinator liest den Abschnitt **streng**: unbekannte Felder, ein anderer
+  Host, ein fehlender Hash, ungültige Dateinamen oder Abhängigkeiten (fehlend,
+  Kreis) lassen das ganze Manifest ablehnen; beim Neuladen gilt dann das
+  bisherige weiter (Fehler im Log). `wanderwelt:`-Einträge liefert er nur aus,
+  wenn die Datei da ist und Hash (und Größe) passen; sonst fehlt der Eintrag
+  im ausgelieferten Katalog (`CLIENT-MOD NICHT AUSLIEFERBAR` im Log).
+- **Reihenfolge beim Ausrollen: ERST der Koordinator mit `client_mods`, DANN
+  das Manifest.** Ein älterer Koordinator kennt das Feld nicht und lehnt das
+  Manifest ab. Starter ohne den Katalog ignorieren das Feld; neue Starter mit
+  einem Koordinator ohne den Abschnitt nehmen ihren eingebauten Katalog.
+
 ### Starter-Update ausrollen
 
 Die Starter aktualisieren sich selbst, sobald das Manifest unter `starter`
@@ -1516,8 +1664,13 @@ einem Manifest nicht mehr. Ausrollen, auf dem Mini-Server als root:
    dem Befund, und das Manifest geht ohne `starter` hinaus – kein Starter
    versucht dann ein Update. Berichtigen und noch einmal `reload`.
 
-Die Starter fragen beim Start und alle 6 Stunden nach; wer gerade hostet,
-aktualisiert sich danach. Ältere exe-Dateien im Artefakt-Ordner nach einem
+Neue Starter erfahren von einem neuen `starter` über den Status (siehe
+„Starter aktualisieren“) innerhalb von etwa 30 Sekunden nach dem Neuladen;
+ältere fragen beim Start und alle 6 Stunden nach; wer gerade hostet,
+aktualisiert sich danach. Reihenfolge beim Ausrollen: **erst** den
+Koordinator mit dem Statusfeld einspielen, **dann** das Manifest mit der neuen
+Starter-Version (und erst dann `ab` nutzen: der Koordinator liest das Manifest
+streng und lehnt `ab` vor dieser Erweiterung als unbekanntes Feld ab). Ältere exe-Dateien im Artefakt-Ordner nach einem
 Tag löschen (ein Starter, der gerade lädt, braucht sie noch). Zurück auf
 eine ältere Version geht nicht über das Manifest – Starter aktualisieren
 sich nur auf größere Versionen.
@@ -1667,7 +1820,7 @@ der Datei setzt die Statistik zurück (bei gestopptem Koordinator).
 ### Karte (Admin)
 
 Der Koordinator kann eine Karte der Oberwelt jeder Welt erzeugen und den
-Mitgliedern ausliefern (Karten-Reiter des Starters; Vertrag
+Mitgliedern ausliefern (Karten-Reiter des Starters). Standard: **aus**.
 Eingeschaltet wird sie mit dem Abschnitt `karte:` in der
 Koordinator-Konfiguration; Pflicht ist nur `binary`, der absolute Pfad des
 Programms `karte` (Rust, Release-Build von `tools/karte-rs`, nur auf den Server
@@ -1724,6 +1877,82 @@ karte:
   Regionen, 685 MB): etwa 15–30 s CPU, ~40 MB RAM beim Programm, ~20 MB Karte;
   eine Nachführung (wenige Regionen mit Nachbarn) unter einer Sekunde bis
   wenigen Sekunden. Die Karte hängt nicht von der Zahl der Spieler ab.
+
+### LOD-Dienst (Admin)
+
+Für Spieler mit Distant Horizons und der lodsync-Client-Mod (Protokoll siehe `mods/lodsync/README.md`) kann der Koordinator Chunks der Oberwelt aus dem neuesten Stand
+ausliefern, damit der Host-PC die Bandbreite nicht zahlt. Standard: **aus**, ein
+Update ändert nichts. Eingeschaltet wird er mit dem Abschnitt `lod:` in der
+Koordinator-Konfiguration (gilt nach einem Neustart):
+
+```yaml
+lod:
+  aktiv: true                     # ohne aktiv: true bleibt alles aus (Endpunkte: 404)
+  # cache_dir: /var/lib/wanderwelt/lod-cache   # absolut; Standard: <data_dir>/lod-cache
+  cache_max: 2GiB                 # Obergrenze des Caches (64MiB–1TiB, auch reine Bytes), Standard 2GiB
+  max_gleichzeitig: 8             # gleichzeitige Regionsantworten gesamt (1–64), Standard 8
+  max_je_konto: 3                 # davon je Konto (1–64, höchstens max_gleichzeitig), Standard 3
+```
+
+- **Endpunkte** (nur Mitglieder: 401 ohne Identität, 403 für Nicht-Mitglieder,
+  wie alle Endpunkte unter `/v1`; die Anmeldung geschieht über tunneld, der
+  Koordinator selbst sieht kein Token):
+  `GET /v1/lod/stand` liefert `{generation, epoche, mc_version, data_version,
+  regionen:[{x,z,tag,chunks}]}` (nur Oberwelt-Regionen des Heads; `tag` = SHA-256
+  der Regionsdatei, ändert sich mit der Region; `mc_version` aus dem Stand,
+  sonst aus `level.dat`; `data_version` aus `level.dat`, `0`/leer, wenn nicht
+  lesbar; `chunks` zählt alle belegten Plätze der Region, auch Chunks, die
+  noch nicht fertig sind oder in einer `.mcc` liegen). `generation` ist die
+  Nummer des Stands in der Welt und steigt mit jedem Zwischenstand des Hosts;
+  `epoche` (Text) bleibt gleich, solange die Stände eine Linie bilden (jeder
+  baut auf dem vorigen auf), und wechselt bei einer neuen Welt, einem
+  Zurückholen eines älteren Stands und nach einem Neustart des Koordinators.
+  Der Client darf `tag`/`since` nur innerhalb einer Epoche wiederverwenden. `GET /v1/lod/region/{x}/{z}?since=<unix-sekunden>` liefert einen
+  Binärstrom, je Chunk `int32 chunkX, int32 chunkZ, int32 zeitstempel,
+  int32 laenge, uint8 kompression, byte[laenge-1] daten` (Big Endian, Daten
+  unverändert wie in der `.mca`), nur Chunks mit Zeitstempel `> since` (ohne
+  `since`: alle), nach Dateiposition. Köpfe: `ETag` (Region-Hash, mit `since`
+  zusätzlich `-<since>`; `If-None-Match` → 304), `X-Lod-Generation`,
+  `X-Lod-Chunks`, `Content-Length`. Optional `?welt=<id>` (Kennung der Welt der
+  Gruppe, Standard: die erste Welt). Fehler als `{"error": …}`: 400 ungültige
+  Zahlen/`since`, 404 unbekannte Region/Welt oder noch kein Stand, 429 mit
+  `Retry-After` bei zu vielen gleichzeitigen Antworten (höchstens `lod.max_gleichzeitig`
+  gesamt, `lod.max_je_konto` je Konto; Standard 8 und 3), 502 Region im Speicher unvollständig oder kaputt, 503 in der Wartung,
+  504 Zeitlimit.
+- **Woraus.** Die Regionsdatei wird aus den Rezepten des Head-Stands
+  zusammengesetzt (wie bei der Karte, Hash der ganzen Datei wird geprüft) und in
+  `cache_dir/<sha256>.mca` abgelegt. Gelesen werden nur der Kopf (8 KiB) und die
+  angefragten Datensätze über Datei-Offsets, nie die ganze Datei im RAM (je
+  Antwort ein Datensatz unter 1 MiB plus 64 KiB Puffer). Chunks, deren Daten in
+  einer eigenen `.mcc`-Datei liegen (Kompressionsbyte mit Bit 7), und kaputte
+  Datensätze werden ausgelassen (Zähler im Log). Nach dem Chunk-Status filtert
+  der Dienst nicht (das hieße jeden Chunk entpacken): Chunks, die noch nicht
+  `full` sind, gehen mit hinaus und werden vom Client verworfen (in der
+  Testwelt 34 % der Datensätze, aber nur 11 % der Bytes).
+- **Cache.** Höchstens `cache_max` Bytes; darüber fliegen die am längsten
+  unbenutzten Regionen raus (nie eine, die gerade gelesen wird). Mit jedem neuen
+  Head werden Dateien verworfen, die kein Stand mehr nennt; unveränderte Regionen
+  behalten ihren Eintrag (gleicher Hash). Der Cache ist jederzeit neu
+  zusammensetzbar, steht nicht in der Sicherung (`sicherung` lässt
+  `<data_dir>/lod-cache` aus) und darf gelöscht werden.
+- **Last.** Der Dienst schreibt nichts in den Speicher. Das Zusammensetzen einer
+  Region (Größe der Regionsdatei, bei der Testwelt im Mittel 4–5 MB, einzelne größer) braucht einmal Plattenzugriff,
+  danach kommt sie aus dem Cache; gleichzeitige Anfragen derselben Region setzen
+  nur einmal zusammen. Während einer Wartung antwortet der Dienst 503.
+- **Gleichzeitige Antworten.** `max_gleichzeitig` (gesamt) und `max_je_konto`
+  begrenzen, wie viele Regionsantworten zugleich laufen; jede weitere Anfrage
+  bekommt sofort 429 mit `Retry-After`, die Mod wartet und fragt erneut. Prüfung:
+  beide 1 bis 64, `max_je_konto` höchstens `max_gleichzeitig` (wird nur
+  `max_gleichzeitig` kleiner als 3 gesetzt, folgt `max_je_konto` ihm). Ein Platz
+  ist belegt, solange der Client die Antwort liest; seit der Entkopplung von
+  Download und Einspeisung (Mod ab dem Ergebnis `lodsync-integration`, Abschnitt
+  „Entkopplung“) sind das Sekunden statt der Einspeisezeit, ältere Mod-Versionen
+  halten ihren Platz weiter bis zu 17 s je Region. Je Antwort braucht der Dienst
+  nur einen Datensatz plus 64 KiB Puffer, mehr Plätze kosten also kaum Speicher,
+  aber Plattenzugriff und Bandbreite (Cache-Treffer entlasten die Platte). Gilt
+  nach einem Neustart.
+- **Log.** Je Antwort eine Zeile `LOD: Region ausgeliefert` mit Region, Chunks,
+  Bytes, Dauer und Cache-Treffer/gebaut; Konten und Tokens stehen nie darin.
 
 ### Weitere Gruppe anlegen (Betreiber)
 

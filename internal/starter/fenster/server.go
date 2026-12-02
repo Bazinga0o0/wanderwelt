@@ -470,12 +470,12 @@ func (v *serverAnsicht) layout(gtx layout.Context, u *oberflaeche, s schnappschu
 		teile = append(teile,
 			func(gtx layout.Context) layout.Dimensions {
 				return v.listenKarte(gtx, u, "Whitelist",
-					"Mitglieder stehen immer darauf (ändern im Reiter „Mitglieder“). Gäste kommen ohne Mitgliedschaft herein.",
+					"Mitglieder stehen immer darauf (ändern unter Admin › Mitglieder). Gäste kommen ohne Mitgliedschaft herein.",
 					api.ListWhitelist, whitelistZeilen(g.l), "Entfernen", &v.wlEd, &v.wlAdd, "Als Gast eintragen")
 			},
 			func(gtx layout.Context) layout.Dimensions {
 				return v.listenKarte(gtx, u, "Ops",
-					"Op wird nur, wer auf der Whitelist steht. Bei Mitgliedern ist es dasselbe Op-Recht wie im Reiter „Mitglieder“.",
+					"Op wird nur, wer auf der Whitelist steht. Bei Mitgliedern ist es dasselbe Op-Recht wie unter Admin › Mitglieder.",
 					api.ListOps, opsZeilen(g.l), "Op entziehen", &v.opEd, &v.opAdd, "Op geben")
 			},
 			func(gtx layout.Context) layout.Dimensions {

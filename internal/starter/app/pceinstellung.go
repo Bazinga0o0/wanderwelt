@@ -4,7 +4,7 @@ package app
 // einstellungen.json, im selben Datenordner wie aktiv.json und control.json.
 // Die Datei enthält nur, was vom Standard abweicht; fehlt sie oder ist sie
 // unlesbar, gilt der Standard. Heute: „Minecraft-Launcher beim Klick öffnen“
-// (Standard an).
+// (Standard an) und die zuletzt gesehene Version der Neuigkeiten.
 
 import (
 	"encoding/json"
@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/Bazinga0o0/wanderwelt/internal/starter/changelog"
 	"github.com/Bazinga0o0/wanderwelt/internal/starter/group"
 )
 
@@ -27,6 +28,21 @@ type pcEinstellung struct {
 	// LauncherAus: wanderwelt öffnet den Minecraft-Launcher nirgends von
 	// selbst. Umgekehrt benannt, damit der Nullwert der Standard ist.
 	LauncherAus bool `json:"launcher_aus,omitempty"`
+	// NeuigkeitenGesehen: die neueste Version, deren Neuigkeiten dieser PC im
+	// Fenster geöffnet hat („0.1.11“; leer: noch nie). Daran hängt der Punkt am
+	// Reiter „Neuigkeiten“ nach einem Update.
+	NeuigkeitenGesehen string `json:"neuigkeiten_gesehen,omitempty"`
+	// Launcher und Profil für die Client-Mods (clientwahl.go): Launcher
+	// ("standard", "modrinth", "laby"), Profil-ID, zuletzt bekannter Name und
+	// Mods-Ordner des Profils. Leer: nichts gewählt.
+	ClientLauncher   string `json:"client_launcher,omitempty"`
+	ClientProfil     string `json:"client_profil,omitempty"`
+	ClientProfilName string `json:"client_profil_name,omitempty"`
+	ClientModsOrdner string `json:"client_mods_ordner,omitempty"`
+	// ClientModsGewaehlt: die Katalog-IDs der Client-Mods mit Haken (clientmods.go).
+	// nil (Schlüssel fehlt): noch nie gewählt, es gelten die Voreinstellungen des
+	// Katalogs; eine leere Liste heißt „nichts gewählt“.
+	ClientModsGewaehlt *[]string `json:"client_mods_gewaehlt,omitempty"`
 }
 
 func pcPfad() string { return filepath.Join(group.Home(), pcDatei) }
@@ -94,5 +110,39 @@ func setLauncherOeffnen(an bool) error {
 		e = pcEinstellung{}
 	}
 	e.LauncherAus = !an
+	return speicherePC(e)
+}
+
+// neuigkeitenGesehen: die zuletzt gesehene Version (leer: noch nie oder Datei
+// unlesbar).
+func neuigkeitenGesehen() string {
+	pcMu.Lock()
+	defer pcMu.Unlock()
+	e, err := ladePC()
+	if err != nil {
+		return ""
+	}
+	return e.NeuigkeitenGesehen
+}
+
+// setNeuigkeitenGesehen merkt, dass die Neuigkeiten bis v gesehen sind. Es
+// geht nur nach vorn: eine ältere oder keine Versionsnummer (der Wert kommt
+// über die lokale Steuerung) ändert nichts. Eine verdorbene Datei wird dabei
+// ersetzt.
+func setNeuigkeitenGesehen(v string) error {
+	neu, ok := changelog.ParseNummer(v)
+	if !ok {
+		return fmt.Errorf("%q ist keine Version", v)
+	}
+	pcMu.Lock()
+	defer pcMu.Unlock()
+	e, err := ladePC()
+	if err != nil {
+		e = pcEinstellung{}
+	}
+	if alt, ok := changelog.ParseNummer(e.NeuigkeitenGesehen); ok && alt.Vergleiche(neu) >= 0 {
+		return nil
+	}
+	e.NeuigkeitenGesehen = v
 	return speicherePC(e)
 }

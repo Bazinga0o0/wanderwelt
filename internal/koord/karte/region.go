@@ -267,3 +267,8 @@ func RegionDatei(ctx context.Context, q Blobs, f api.FileEntry, r Region, dir st
 	}()
 	return Zusammensetzen(ctx, q, f, file)
 }
+
+// ParseKoordinate liest eine Regionskoordinate streng (siehe parseCoord) und
+// steht anderen Diensten zur Verfügung, die Koordinaten aus Pfaden oder
+// Anfragen lesen (Paket lod).
+func ParseKoordinate(s string) (int, bool) { return parseCoord(s) }

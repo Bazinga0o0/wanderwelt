@@ -1,0 +1,121 @@
+// Client-Mod für wanderwelt (Versuch): speist ferne Chunks aus einer lokalen Quelle per
+// Distant-Horizons-API (Push) in die LODs ein. Ohne Distant Horizons tut die Mod nichts.
+// Bauen: JDK 25, dann `gradlew build` → build/libs/wanderwelt-lodsync-26.2-<version>.jar
+// Minecraft 26.x ist nicht mehr verschleiert: Loom ohne Mappings, Mojang-Namen.
+plugins {
+	id 'net.fabricmc.fabric-loom' version '1.19.4'
+}
+
+version = '0.2.0'
+group = 'de.wanderwelt'
+
+base {
+	archivesName = 'wanderwelt-lodsync-26.2'
+}
+
+repositories {
+	maven { url = 'https://maven.fabricmc.net/' }
+	exclusiveContent {
+		forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+		filter { includeGroup 'maven.modrinth' }
+	}
+	mavenCentral()
+}
+
+dependencies {
+	minecraft 'com.mojang:minecraft:26.2'
+	implementation 'net.fabricmc:fabric-loader:0.20.1'
+	implementation 'net.fabricmc.fabric-api:fabric-api:0.161.0+26.2'
+
+	// Nur die API zur Kompilierzeit; das volle DH-Jar nie mit `implementation` einbinden.
+	compileOnly 'maven.modrinth:distanthorizonsapi:7.2.0'
+	// Zur Laufzeit im Dev-Client (nur lokal, kommt nicht ins Mod-Jar).
+	if (!project.hasProperty('lodsyncOhneDh')) {
+		localRuntime 'maven.modrinth:distanthorizons:3.3.3-26.2'
+	}
+
+	testImplementation 'org.junit.jupiter:junit-jupiter:5.13.4'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.13.4'
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.release = 25
+	options.encoding = 'UTF-8'
+}
+
+test {
+	useJUnitPlatform()
+}
+
+def modVersion = project.version.toString()
+processResources {
+	inputs.property 'version', modVersion
+	filesMatching('fabric.mod.json') { expand version: modVersion }
+}
+
+// Entwicklungs-Client. Fuer die Versuche:
+//   gradlew runClient -PlodsyncServer=localhost:25599 [-PlodsyncManuell]
+// tritt automatisch einem Server bei (QuickPlay); mit -PlodsyncManuell startet die Mod nicht von
+// selbst, sondern nimmt Befehle aus run/lodsync-befehl.txt entgegen (siehe README).
+loom {
+	// BiomeManager.biomeZoomSeed (gehashter Weltseed) lesbar machen, siehe WeltSeed.java
+	accessWidenerPath = file('src/main/resources/wanderwelt-lodsync.accesswidener')
+	runs {
+		client {
+			if (project.hasProperty('lodsyncServer')) {
+				programArg '--quickPlayMultiplayer'
+				programArg project.property('lodsyncServer').toString()
+			}
+			if (project.hasProperty('lodsyncManuell')) {
+				vmArg '-Dlodsync.fernsteuerung=true'
+				vmArg '-Dlodsync.keinAutostart=true'
+			}
+			// Messung: nach jedem Lauf warten, bis DH seine Warteschlange abgearbeitet hat (nur Test)
+			if (project.hasProperty('lodsyncManuell') || project.hasProperty('lodsyncMessung')) {
+				vmArg '-Dlodsync.messung=true'
+			}
+			// Autostart mit Fernsteuerung (Befehle aus run/lodsync-befehl.txt) fuer Tests mit wiederholten Abgleichen
+			if (project.hasProperty('lodsyncFernsteuerung')) {
+				vmArg '-Dlodsync.fernsteuerung=true'
+			}
+		}
+	}
+}
+
+// Testdienst: bedient den HTTP-Vertrag aus einem Ordner mit .mca-Dateien (nur fuer Versuche, nicht im Mod-Jar).
+//   gradlew testDienst -PdienstOrdner=C:/pfad/region -PdienstPort=8765 -PdienstToken=geheim [-PdienstDataVersion=N]
+tasks.register('testDienst', JavaExec) {
+	group = 'verification'
+	description = 'Startet den Testdienst (HTTP-Vertrag aus einem Region-Ordner)'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'de.wanderwelt.lodsync.TestDienstMain'
+	standardInput = System.in
+	if (project.hasProperty('dienstOrdner')) { args '--ordner', project.property('dienstOrdner').toString() }
+	if (project.hasProperty('dienstPort')) { args '--port', project.property('dienstPort').toString() }
+	if (project.hasProperty('dienstToken')) { args '--token', project.property('dienstToken').toString() }
+	if (project.hasProperty('dienstDataVersion')) { args '--data-version', project.property('dienstDataVersion').toString() }
+}
+
+// Reiner HTTP-Messlauf der HttpQuelle (ohne Minecraft/DH) und Lasttest mit mehreren Konten (nur fuer Versuche).
+//   gradlew httpMessung -PmessArgs="http://127.0.0.1:8780 testtoken-1 4903 3"
+//   gradlew httpLast -PlastArgs="http://127.0.0.1:8780 4903 testtoken-1,testtoken-2,testtoken-3 2 1"
+tasks.register('httpMessung', JavaExec) {
+	group = 'verification'
+	description = 'Misst den HTTP-Durchsatz der HttpQuelle gegen einen laufenden Dienst'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'de.wanderwelt.lodsync.HttpMessung'
+	if (project.hasProperty('messArgs')) { args project.property('messArgs').toString().split(' ') }
+}
+tasks.register('httpLast', JavaExec) {
+	group = 'verification'
+	description = 'Lasttest: mehrere HttpQuelle-Clients (je ein Konto) gleichzeitig gegen einen laufenden Dienst'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'de.wanderwelt.lodsync.HttpLast'
+	if (project.hasProperty('lastXmx')) { maxHeapSize = project.property('lastXmx').toString() }
+	if (project.hasProperty('lastArgs')) { args project.property('lastArgs').toString().split(' ') }
+}

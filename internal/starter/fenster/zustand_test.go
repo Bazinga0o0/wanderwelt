@@ -65,7 +65,7 @@ func TestZustandKarten(t *testing.T) {
 		"Stand 215 der Welt w-2026-11-03", "letzter Upload vor 3 Min.",
 		"Lukas (PC pc-lukas…)", "letztes Lebenszeichen vor 12 s",
 		"Im Manifest: 0.1.5", "Lukas: 0.1.5 (gesehen gerade eben)", "ein PC: 0.1.2 (gesehen vor 2 Std.)",
-		"2 offen – im Reiter Mitglieder bearbeiten",
+		"2 offen – unter Admin › Mitglieder bearbeiten",
 		"[Wartung]\nkeine",
 		"vor 9 Tagen", "nach /root/backup-1",
 		"gelaufen vor 20 Min.",
@@ -149,8 +149,8 @@ func TestReiterZustandNurAdmins(t *testing.T) {
 			t.Errorf("admin=%v: Reiter bleibt %v", admin, u.reiter)
 		}
 	}
-	if reiterNamen[reiterZustand] != "Zustand" || reiterZustand != reiterStatistik+1 {
-		t.Errorf("Reiter Zustand: Name %q, Stelle %d von %d (soll hinten angehängt sein)", reiterNamen[reiterZustand], reiterZustand, anzahlReiter)
+	if k, ok := rubrikVon(reiterZustand); reiterNamen[reiterZustand] != "Zustand" || !ok || k != rubrikAdmin {
+		t.Errorf("Reiter Zustand: Name %q, Rubrik %v/%v (soll unter Admin stehen)", reiterNamen[reiterZustand], k, ok)
 	}
 }
 

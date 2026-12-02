@@ -1,6 +1,6 @@
 package app
 
-// Notfallkopie (Reiter Hosten, Haken „Notfallkopie behalten“, Standard an):
+// Notfallkopie (Einstellungen › Host, Haken „Notfallkopie behalten“, Standard an):
 // Nach einer eigenen Host-Sitzung liegt der zuletzt eingereichte Stand als
 // normaler Weltordner in <Dokumente>\wanderwelt-Notfallkopie, falls der
 // Koordinator ausfällt. Es gibt genau eine Kopie.

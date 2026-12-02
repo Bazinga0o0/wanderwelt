@@ -206,8 +206,11 @@ func TestReiterKarteSichtbarkeit(t *testing.T) {
 			t.Errorf("%s: Reiter bleibt Karte = %v, want %v", c.name, got, c.want)
 		}
 	}
-	if reiterNamen[reiterKarte] != "Karte" || reiterKarte != reiterServer+1 {
-		t.Errorf("Reiter Karte: Name %q, Stelle %d von %d (soll ganz hinten stehen)", reiterNamen[reiterKarte], reiterKarte, anzahlReiter)
+	if reiterNamen[reiterKarte] != "Karte" {
+		t.Errorf("Reiter Karte heißt %q", reiterNamen[reiterKarte])
+	}
+	if _, ok := rubrikVon(reiterKarte); ok {
+		t.Error("Die Karte ist ein Reiter der Hauptleiste, kein Unterreiter")
 	}
 	for r := range anzahlReiter {
 		if reiterNamen[r] == "" {
@@ -226,12 +229,12 @@ func TestReiterKarteKlickUndTabFolge(t *testing.T) {
 		name  string
 		admin bool
 		karte bool
-		tabs  int // Reiter in der Leiste
+		tabs  int // Einträge der Hauptleiste
 	}{
-		{"Mitglied mit Karte", false, true, 7},
-		{"Mitglied ohne Karte", false, false, 6},
-		{"Admin mit Karte", true, true, 10},
-		{"Admin ohne Karte", true, false, 9},
+		{"Mitglied mit Karte", false, true, 8},
+		{"Mitglied ohne Karte", false, false, 7},
+		{"Admin mit Karte", true, true, 9},
+		{"Admin ohne Karte", true, false, 8},
 	} {
 		z := karteZustand(jetzt, c.admin)
 		if !c.karte {
@@ -239,12 +242,27 @@ func TestReiterKarteKlickUndTabFolge(t *testing.T) {
 		}
 		b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z}, reiterStart)
 		b.bild()
-		for range c.tabs {
+		if got := len(hauptleisteFuer(c.admin, z)); got != c.tabs {
+			t.Errorf("%s: %d Einträge in der Hauptleiste, want %d", c.name, got, c.tabs)
+		}
+		// Karte steht hinter Start, Welt, Entdecken: der vierte Tab; ohne sie
+		// hat dort „Statistik“ den Fokus.
+		for range 4 {
 			b.r.MoveFocus(key.FocusForward)
 		}
-		// Der letzte Reiter der Leiste hat den Fokus; ist es der Reiter Karte?
 		if got := b.r.Source().Focused(&b.u.tabs[reiterKarte]); got != c.karte {
-			t.Errorf("%s: nach %d× Tab Fokus auf „Karte“ = %v, want %v", c.name, c.tabs, got, c.karte)
+			t.Errorf("%s: nach 4× Tab Fokus auf „Karte“ = %v, want %v", c.name, got, c.karte)
+		}
+		// Weiter bis zum letzten Eintrag (ganz rechts): Admin, sonst Einstellungen.
+		for range c.tabs - 4 {
+			b.r.MoveFocus(key.FocusForward)
+		}
+		letzte := rubrikEinstellungen
+		if c.admin {
+			letzte = rubrikAdmin
+		}
+		if !b.r.Source().Focused(&b.u.rubrikTabs[letzte]) {
+			t.Errorf("%s: nach %d× Tab nicht auf dem letzten Eintrag %q", c.name, c.tabs, rubrikNamen[letzte])
 		}
 		b.u.tabs[reiterKarte].Click()
 		b.bild()

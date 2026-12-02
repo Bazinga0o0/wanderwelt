@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "wanderwelt-lodsync",
+  "version": "${version}",
+  "name": "wanderwelt lodsync",
+  "description": "Versuch: speist ferne Chunks aus einer lokalen Quelle per Distant-Horizons-API in die LODs ein. Reine Client-Mod; ohne Distant Horizons passiert nichts.",
+  "license": "Elastic-2.0",
+  "environment": "client",
+  "accessWidener": "wanderwelt-lodsync.accesswidener",
+  "entrypoints": {
+    "client": ["de.wanderwelt.lodsync.LodSyncClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "distanthorizons": "*"
+  }
+}

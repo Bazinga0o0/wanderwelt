@@ -210,7 +210,11 @@ type App struct {
 
 	su selfUpdateState // Selbst-Update (selfupdate.go)
 
+	cm clientModsState // Client-Mods (clientmods.go)
+
 	hinweise hinweisPuffer // die letzten Hinweise, fürs Fenster
+
+	cw clientWahlCache // Launcher- und Profilwahl für die Client-Mods (clientwahl.go)
 
 	// joinGemeldet: offene Beitrittsanfragen (E-Mail klein), für die der Admin
 	// schon einen Hinweis bekam (beitritte.go; unter mu).
@@ -387,7 +391,11 @@ func Run(opts Options) int {
 	if joinLink {
 		go a.onJoinLink()
 	}
+	// Lokaler Weiterleiter für die lodsync-Mod; die Datei mit Port und
+	// Geheimnis wird beim Beenden wieder gelöscht.
+	defer a.startLodProxy()()
 	go a.statusLoop()
+	go a.clientStart()
 	go a.dauerbetriebLoop()
 	go a.presenceLoop()
 	a.registerJoinProtocol()

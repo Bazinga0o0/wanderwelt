@@ -28,6 +28,7 @@ import (
 	"github.com/Bazinga0o0/wanderwelt/internal/koord/config"
 	"github.com/Bazinga0o0/wanderwelt/internal/koord/karte"
 	"github.com/Bazinga0o0/wanderwelt/internal/koord/lease"
+	"github.com/Bazinga0o0/wanderwelt/internal/koord/lod"
 	"github.com/Bazinga0o0/wanderwelt/internal/koord/portholder"
 	"github.com/Bazinga0o0/wanderwelt/internal/koord/server"
 	"github.com/Bazinga0o0/wanderwelt/internal/koord/store"
@@ -158,6 +159,9 @@ func run(cfgPath string) error {
 		return err
 	}
 	srv.UseKarte(kd)
+	if err := lodDienst(cfg, st, srv); err != nil {
+		return err
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -284,6 +288,24 @@ func karteDienst(cfg *config.Config, st *store.Store, srv *server.Server) (*kart
 			"min_interval", k.MinInterval, "max_bytes", k.MaxBytes)
 	}
 	return d, nil
+}
+
+// lodDienst baut den LOD-Dienst (lodsync); ohne lod.aktiv geschieht nichts, die
+// Endpunkte antworten 404.
+func lodDienst(cfg *config.Config, st *store.Store, srv *server.Server) error {
+	l := cfg.Lod
+	if !l.Aktiv {
+		return nil
+	}
+	dir := cmp.Or(l.CacheDir, filepath.Join(cfg.DataDir, config.LodCacheName))
+	d, err := lod.Neu(lod.Optionen{Verzeichnis: dir, MaxBytes: l.CacheMax, MaxGesamt: l.MaxGleichzeitig, MaxJeKonto: l.MaxJeKonto, Quelle: st, Gesperrt: srv.InWartung})
+	if err != nil {
+		return err
+	}
+	srv.UseLod(d)
+	n, b := d.Belegung()
+	slog.Info("LOD: Dienst an", "cache_dir", dir, "cache_max", l.CacheMax, "max_gleichzeitig", l.MaxGleichzeitig, "max_je_konto", l.MaxJeKonto, "cache_regionen", n, "cache_bytes", b)
+	return nil
 }
 
 func storeDir(cfg *config.Config) string { return filepath.Join(cfg.DataDir, "store") }

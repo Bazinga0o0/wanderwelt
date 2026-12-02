@@ -48,20 +48,30 @@ const (
 	ruhigNeuMalen = 15 * time.Second // auch ohne Änderung, für „vor X Min.“
 )
 
-// reiter ist ein Reiter des Fensters.
+// reiter ist ein Blatt der Navigation: etwas, das den Inhalt bestimmt. Die
+// Hauptleiste zeigt Blätter (Start, Welt …) und Rubriken (Einstellungen,
+// Admin), deren Blätter in einer Unterleiste stehen (navigation.go). Alles,
+// was am sichtbaren Reiter hängt (Abfragen, Sitzungen), hängt am Blatt.
 type reiter int
 
 const (
 	reiterStart reiter = iota
 	reiterWelt
-	reiterHosten
 	reiterEntdecken
-	reiterMitglieder
+	reiterKarte // Mitglieder, nur mit Kartenstand der Welt (karte.go)
+	reiterStatistik
 	reiterLog
-	reiterStatistik // hinten angehängt (Reihenfolge der Reiter bleibt sonst)
-	reiterZustand   // nur Admins (zustand.go)
-	reiterServer    // nur Admins (server.go)
-	reiterKarte     // Mitglieder, nur mit Kartenstand der Welt (karte.go); ganz hinten
+	reiterNeuigkeiten // jedes Mitglied (neuigkeiten.go)
+
+	// Rubrik Einstellungen: für jedes Mitglied.
+	reiterHost               // Leistungsprofil dieses PCs (hosten.go)
+	reiterBenachrichtigungen // Windows-Hinweise (benachrichtigungen.go)
+	reiterClient             // Einstellungen für das Mitspielen (client.go)
+
+	// Rubrik Admin: nur Admins (nurAdmin).
+	reiterMitglieder
+	reiterZustand // zustand.go
+	reiterServer  // server.go
 	anzahlReiter
 )
 
@@ -137,6 +147,14 @@ type schnappschuss struct {
 
 	// Server: Whitelist, Ops, Banns und Spielregeln (nur Admins, server.go).
 	server serverDaten
+
+	// Client: erkannte Launcher und Profile (nur bei sichtbarem Reiter
+	// Einstellungen › Client, clientdaten.go).
+	client clientDaten
+
+	// Mods: Auswertung des Mods-Ordners (Mod-Bibliothek, clientmodsdaten.go);
+	// wie client nur bei sichtbarem Reiter und nie im Takt.
+	mods modsDaten
 }
 
 // daten hält Verbindung und Schnappschuss.
@@ -255,6 +273,10 @@ func (d *daten) setzeReiter(r reiter) {
 	d.mu.Lock()
 	alt := d.reiter
 	d.reiter = r
+	if alt != r && r == reiterClient {
+		d.s.client.ab = time.Time{} // beim Öffnen des Reiters neu prüfen
+		d.s.mods.ab = time.Time{}
+	}
 	d.mu.Unlock()
 	if alt != r {
 		d.wecken()
@@ -491,6 +513,8 @@ func (d *daten) runde(ctx context.Context) {
 
 	d.gesundheitRunde(ctx, c, r, admin)
 	d.serverRunde(ctx, c, r, admin)
+	d.clientRunde(ctx, c, r)
+	d.modsRunde(ctx, c, r)
 
 	d.mu.Lock()
 	geaendert := !gleich(alt, d.s)
@@ -542,6 +566,8 @@ func gleich(a, b schnappschuss) bool {
 	a.entdeckenAb, b.entdeckenAb = time.Time{}, time.Time{}
 	a.gesundheit.ab, b.gesundheit.ab = time.Time{}, time.Time{}
 	a.server.ab, b.server.ab = time.Time{}, time.Time{}
+	a.client.ab, b.client.ab = time.Time{}, time.Time{}
+	a.mods.ab, b.mods.ab = time.Time{}, time.Time{}
 	return reflect.DeepEqual(a, b)
 }
 

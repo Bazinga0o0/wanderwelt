@@ -291,6 +291,12 @@ func writeFileAtomicPrivate(path string, data []byte) error {
 	return writeAtomic(path, data, true)
 }
 
+// WritePrivateFile schreibt data atomar (Temp-Datei + Umbenennen) nach path;
+// die Datei ist nur für das eigene Konto lesbar (Windows: Vererbung entfernt,
+// nur der aktuelle Benutzer; sonst Modus 0600), und zwar schon, bevor der
+// Inhalt hineinkommt.
+func WritePrivateFile(path string, data []byte) error { return writeFileAtomicPrivate(path, data) }
+
 func writeAtomic(path string, data []byte, private bool) (err error) {
 	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
 	if err != nil {

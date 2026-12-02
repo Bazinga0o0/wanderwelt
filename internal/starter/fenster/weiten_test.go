@@ -75,12 +75,12 @@ func TestSpeichernZeigtHinweisDerInstanz(t *testing.T) {
 	jetzt := time.Date(2026, 11, 23, 15, 30, 0, 0, time.Local)
 	z := beispielZustand(jetzt, true, true)
 	z.Hosting = true
-	b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z}, reiterHosten)
+	b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z}, reiterHost)
 	q := &antwortQuelleTest{hinweis: "Gilt sofort: Sichtweite 14, Simulationsweite 10."}
 	b.u.d.c = q
 	b.bild()
-	b.u.hosten.form.ViewDistance = 14
-	b.u.hosten.speichern.Click()
+	b.u.host.form.ViewDistance = 14
+	b.u.host.speichern.Click()
 	b.bild()
 	ende := time.Now().Add(2 * time.Second)
 	for len(b.u.hinweise) == 0 && time.Now().Before(ende) {
@@ -90,8 +90,8 @@ func TestSpeichernZeigtHinweisDerInstanz(t *testing.T) {
 	if len(b.u.hinweise) != 1 || b.u.hinweise[0].text != q.hinweis {
 		t.Fatalf("Hinweise %+v", b.u.hinweise)
 	}
-	if b.u.hosten.rueckmeldung != q.hinweis {
-		t.Fatalf("Rückmeldung %q", b.u.hosten.rueckmeldung)
+	if b.u.host.rueckmeldung != q.hinweis {
+		t.Fatalf("Rückmeldung %q", b.u.host.rueckmeldung)
 	}
 	if got := q.liste(); len(got) != 1 || !strings.HasPrefix(got[0], "profil ") || !strings.Contains(got[0], `"view_distance":14`) {
 		t.Fatalf("Aktionen %q", got)
@@ -107,19 +107,19 @@ func TestSpeichernOhneHinweis(t *testing.T) {
 		"ältere Instanz": &aktionsQuelle{},
 	} {
 		z := beispielZustand(jetzt, true, false)
-		b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z}, reiterHosten)
+		b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z}, reiterHost)
 		b.u.d.c = q
 		b.bild()
-		b.u.hosten.form.XmxMB += 256
-		b.u.hosten.speichern.Click()
+		b.u.host.form.XmxMB += 256
+		b.u.host.speichern.Click()
 		b.bild()
 		ende := time.Now().Add(2 * time.Second)
 		for len(b.u.hinweise) == 0 && time.Now().Before(ende) {
 			time.Sleep(5 * time.Millisecond)
 			b.bild()
 		}
-		if len(b.u.hinweise) != 1 || b.u.hinweise[0].text != "Leistungsprofil gespeichert." || b.u.hosten.rueckmeldung != "" {
-			t.Errorf("%s: Hinweise %+v, Rückmeldung %q", name, b.u.hinweise, b.u.hosten.rueckmeldung)
+		if len(b.u.hinweise) != 1 || b.u.hinweise[0].text != "Leistungsprofil gespeichert." || b.u.host.rueckmeldung != "" {
+			t.Errorf("%s: Hinweise %+v, Rückmeldung %q", name, b.u.hinweise, b.u.host.rueckmeldung)
 		}
 	}
 }

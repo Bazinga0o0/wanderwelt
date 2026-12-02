@@ -65,8 +65,62 @@ func (s *Server) checkManifest(m *api.Manifest) *api.Manifest {
 			starter = m.Starter.Version
 		}
 	}
-	s.log.Info("Versions-Manifest geladen", "datei", s.cfg.ManifestFile, "minecraft", m.MinecraftVersion, "starter", starter)
+	m.ClientMods = s.checkClientMods(m.ClientMods)
+	s.log.Info("Versions-Manifest geladen", "datei", s.cfg.ManifestFile, "minecraft", m.MinecraftVersion, "starter", starter, "client_mods", len(m.ClientMods))
 	return m
+}
+
+// checkClientMods prüft die Einträge des Katalogs client_mods mit der URL
+// wanderwelt:<datei> (CheckClientMod) und liefert die Liste ohne die, die
+// nicht auslieferbar sind (Fehler im Log): Ein Starter soll keine Mod
+// angeboten bekommen, die der Koordinator nicht liefern kann. Einträge mit
+// https-URL bleiben unberührt (der Starter prüft den Hash beim Laden).
+func (s *Server) checkClientMods(list []api.ClientMod) []api.ClientMod {
+	if len(list) == 0 {
+		return list
+	}
+	out := make([]api.ClientMod, 0, len(list))
+	for _, c := range list {
+		if p := CheckClientMod(s.cfg.DataDir, c); p != "" {
+			s.log.Error("CLIENT-MOD NICHT AUSLIEFERBAR – der Eintrag fehlt im Katalog des Manifests", "id", c.ID, "befund", p)
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// CheckClientMod prüft einen Katalogeintrag mit der URL wanderwelt:<datei>:
+// Die Datei liegt in ArtifactDir(dataDir) und hat den sha512 (und die Größe
+// size, wenn angegeben). Einträge mit anderer URL: "" (nichts zu prüfen).
+// Ergebnis ist der Befund fürs Log ("": in Ordnung).
+func CheckClientMod(dataDir string, c api.ClientMod) string {
+	scheme, name, ok := strings.Cut(c.URL, ":")
+	if !ok || !strings.EqualFold(scheme, ArtifactScheme) {
+		return ""
+	}
+	if !ValidArtifactName(name) {
+		return fmt.Sprintf("url %q: ungültiger Artefakt-Name", c.URL)
+	}
+	path := filepath.Join(ArtifactDir(dataDir), name)
+	fi, err := os.Stat(path)
+	if err != nil {
+		return err.Error()
+	}
+	if !fi.Mode().IsRegular() {
+		return path + " ist keine Datei"
+	}
+	if c.Size > 0 && fi.Size() != c.Size {
+		return fmt.Sprintf("%s hat %d Bytes, im Manifest steht size %d", path, fi.Size(), c.Size)
+	}
+	got, err := fileHash(path, "sha512:")
+	if err != nil {
+		return err.Error()
+	}
+	if got != "sha512:"+strings.ToLower(c.SHA512) {
+		return fmt.Sprintf("%s hat %s, im Manifest steht sha512 %q", path, got, c.SHA512)
+	}
+	return ""
 }
 
 // setManifest setzt das ausgelieferte Manifest (kurz unter manifestMu).
@@ -106,6 +160,20 @@ func (s *Server) loadedManifest() *api.Manifest {
 	s.manifestMu.RLock()
 	defer s.manifestMu.RUnlock()
 	return s.manifest
+}
+
+// starterHinweis ist der Hinweis im Status (api.StarterHinweis) auf den
+// Eintrag starter des ausgelieferten Manifests: nur Version, SHA-256 und
+// Ab, nichts sonst; nil, wenn das Manifest (noch) keinen nennt oder keins
+// gelesen ist (der Status liest die Datei nie selbst: er wird alle 30 s von
+// jedem Starter geholt). Ein nicht auslieferbarer starter ist beim Prüfen
+// schon entfernt (checkManifest): Dann gibt es auch keinen Hinweis.
+func (s *Server) starterHinweis() *api.StarterHinweis {
+	m := s.loadedManifest()
+	if m == nil || m.Starter == nil {
+		return nil
+	}
+	return &api.StarterHinweis{Version: m.Starter.Version, SHA256: m.Starter.SHA256, Ab: m.Starter.Ab}
 }
 
 // CheckStarter prüft den Manifest-Eintrag starter: Release-Version, URL

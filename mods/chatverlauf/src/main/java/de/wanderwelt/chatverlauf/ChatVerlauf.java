@@ -6,6 +6,9 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
@@ -51,7 +54,10 @@ import java.util.Optional;
  *       im Client als Servernachricht markiert.
  * </ul>
  * Dazu der Befehl {@code /wanderwelt weiten <sicht> <simulation>} (nur Stufe 4/Konsole), mit dem der
- * Starter die Weiten des laufenden Servers ändert. Keine Netzwerkzugriffe, keine Mixins.
+ * Starter die Weiten des laufenden Servers ändert. Dazu liest die Mod die Wanderwelt-Welt-ID
+ * ({@code wanderwelt-weltid.txt} im Weltordner, vom Starter geschrieben, hier nur gelesen) und sendet sie in
+ * der Konfigurationsphase an Clients, die den Kanal {@code wanderwelt:weltid} kennen (siehe
+ * {@link WeltIdPayload}). Keine Netzwerkzugriffe nach außen, keine Mixins.
  */
 public final class ChatVerlauf implements ModInitializer {
 	public static final Logger LOGGER = LoggerFactory.getLogger("wanderwelt-chatverlauf");
@@ -64,10 +70,24 @@ public final class ChatVerlauf implements ModInitializer {
 
 	private Config config;
 	private volatile ChatStore store;
+	/** Wanderwelt-Welt-ID aus dem Weltordner (nur gelesen), null = keine. */
+	private volatile String weltId;
 
 	@Override
 	public void onInitialize() {
 		config = Config.load(FabricLoader.getInstance().getConfigDir().resolve("wanderwelt-chatverlauf.json"));
+
+		// Welt-ID an Clients, die den Kanal kennen (Konfigurationsphase, also vor dem Betreten der Welt).
+		// Der Kanal wird immer angemeldet; ob etwas gesendet wird, entscheidet die gelesene ID.
+		PayloadTypeRegistry.clientboundConfiguration().register(WeltIdPayload.TYPE, WeltIdPayload.CODEC);
+		ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server) -> {
+			String id = weltId;
+			// canSend ist nur wahr, wenn der Client den Kanal angemeldet hat (Fabric-Client mit Empfänger).
+			if (id != null && ServerConfigurationNetworking.canSend(handler, WeltIdPayload.TYPE)) {
+				ServerConfigurationNetworking.send(handler, new WeltIdPayload(id));
+				LOGGER.info("[chatverlauf] Welt-ID an einen Client gesendet (Konfigurationsphase)");
+			}
+		});
 
 		ServerLifecycleEvents.SERVER_STARTED.register(this::start);
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
@@ -126,6 +146,7 @@ public final class ChatVerlauf implements ModInitializer {
 	}
 
 	private void start(MinecraftServer server) {
+		leseWeltId(server.getWorldPath(LevelResource.ROOT));
 		if (!config.aktiv) {
 			// Ohne Speicher (store bleibt null) wird nichts gelesen, geschrieben oder wiedergegeben.
 			// Vorhandene Dateien im Weltordner bleiben unberührt.
@@ -142,6 +163,19 @@ public final class ChatVerlauf implements ModInitializer {
 		store = s;
 		LOGGER.info("[chatverlauf] {} ({} Bytes, Grenze {} Bytes, Wiedergabe {} Zeilen, Zeit {})",
 				dir, s.bytesOnDisk(), config.maxBytes, config.replayLines, config.zeit);
+	}
+
+	/** Liest die Welt-ID (nur lesen, nie anlegen). Unabhängig vom Chat-Verlauf, auch bei aktiv=false. */
+	private void leseWeltId(Path weltOrdner) {
+		WeltId.Lesung l = WeltId.lesen(weltOrdner);
+		weltId = l.id();
+		if (l.id() != null) {
+			LOGGER.info("[chatverlauf] Welt-ID gelesen ({} Zeichen), wird Clients mit Kanal wanderwelt:weltid gesendet", l.id().length());
+		} else if (l.hinweis() != null) {
+			LOGGER.warn("[chatverlauf] Keine Welt-ID: {}", l.hinweis());
+		} else {
+			LOGGER.info("[chatverlauf] Keine Welt-ID ({} fehlt), es wird nichts gesendet", WeltId.DATEI);
+		}
 	}
 
 	/** Flüstern, Team-Chat usw. kommen hier nie an (typOf liefert dafür null). */
