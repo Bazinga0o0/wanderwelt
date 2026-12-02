@@ -237,8 +237,15 @@ Wie es arbeitet:
 - Mods von Modrinth lädt wanderwelt nur von `cdn.modrinth.com` und nur mit
   geprüftem Hash; die Wanderwelt-eigene Mod liefert der Koordinator.
 
-**Im Fenster** (Einstellungen › Client, unter der Wahl von Launcher und Profil):
+**Im Fenster** (Reiter **Mods**; Launcher und Profil wählst du vorher unter
+Einstellungen › Client, das Zahnrad oben rechts):
 
+- Am Reiter **Mods** steht ein grüner Punkt, solange etwas Empfohlenes nicht
+  benutzt wird (etwa Distant Horizons oder die Fernsicht). Wer eine empfohlene
+  Mod bewusst abwählt und die Änderung anwendet, sieht den Punkt dafür nicht mehr.
+- Die **Fernsicht** (lodsync) steht eingerückt unter Distant Horizons: Schaltest
+  du Distant Horizons an, geht sie mit an (du kannst sie einzeln abwählen);
+  schaltest du es ab, geht sie mit aus.
 - Die **Mod-Bibliothek** zeigt den Katalog nach Kategorie (Kern, Darstellung,
   Shader, Wanderwelt) mit Name, Beschreibung, Version, Größe, Haken und Status:
   *an/aus*, *mitgenutzt*, *andere Version vorhanden (v…)*, *Update*, *nicht

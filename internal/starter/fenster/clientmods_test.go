@@ -92,19 +92,31 @@ func beispielModsAnsichten(jetzt time.Time) []beispielMods {
 	}
 	scroll := func(px int) func(*oberflaeche, time.Time) {
 		return func(u *oberflaeche, _ time.Time) {
-			u.client.liste.Position.First, u.client.liste.Position.Offset = 4, px
+			u.modsS.liste.Position.First, u.modsS.liste.Position.Offset = 0, px
 		}
 	}
 
 	add("voll", beispielModsAnsicht(jetzt), nil, nil, scroll(0))
 	add("voll-unten", beispielModsAnsicht(jetzt), nil, nil, func(u *oberflaeche, _ time.Time) {
-		u.client.liste.Position.First, u.client.liste.Position.Offset = 5, 0
+		u.modsS.liste.Position.First, u.modsS.liste.Position.Offset = 1, 0
+	})
+	// Die Fernsicht steht eingerückt unter Distant Horizons.
+	add("kern-fernsicht", func() *fensterapi.ClientMods {
+		m := beispielModsAnsicht(jetzt)
+		eintragMit(m, "lodsync", func(e *fensterapi.ClientModEintrag) {
+			e.Waehlbar, e.Version, e.Groesse, e.Haken = true, "0.2.0", 113911, true
+			e.Status, e.StatusText = fensterapi.ClientModNichtInstalliert, "Nicht installiert"
+			e.AbhaengigVon = []string{"fabric-api", "distanthorizons"}
+		})
+		return m
+	}(), nil, nil, func(u *oberflaeche, _ time.Time) {
+		u.modsS.liste.Position.First, u.modsS.liste.Position.Offset = 2, 330
 	})
 	add("haken-geaendert", beispielModsAnsicht(jetzt), nil, nil, func(u *oberflaeche, _ time.Time) {
-		u.client.mods.nr = 1
-		u.client.mods.schalterFuer("iris").Value = true
-		u.client.mods.schalterFuer("fabric-api").Value = false
-		u.client.liste.Position.First = 4
+		u.modsS.mods.nr = 1
+		u.modsS.mods.schalterFuer("iris").Value = true
+		u.modsS.mods.schalterFuer("fabric-api").Value = false
+		u.modsS.liste.Position.First = 0
 	})
 	add("ohne-profil", func() *fensterapi.ClientMods {
 		m := beispielModsAnsicht(jetzt)
@@ -162,7 +174,7 @@ func beispielModsAnsichten(jetzt time.Time) []beispielMods {
 		}
 		return m
 	}(), nil, nil, func(u *oberflaeche, _ time.Time) {
-		u.client.liste.Position.First, u.client.liste.Position.Offset = 7, 0
+		u.modsS.liste.Position.First, u.modsS.liste.Position.Offset = 3, 0
 	})
 	add("veraltet-ordner-fehlt", func() *fensterapi.ClientMods {
 		m := beispielModsAnsicht(jetzt)
@@ -189,14 +201,14 @@ func beispielModsAnsichten(jetzt time.Time) []beispielMods {
 			if c.name == "ergebnis" {
 				z.ClientMods.Fehler = []string{"Nvidium: Prüfsumme stimmt nicht."}
 			}
-		}, nil, func(u *oberflaeche, _ time.Time) { u.client.liste.Position.First = 3 })
+		}, nil, func(u *oberflaeche, _ time.Time) { u.modsS.liste.Position.First = 0 })
 	}
 	add("ausstehend", beispielModsAnsicht(jetzt), func(z *fensterapi.Zustand, m *fensterapi.ClientMods) {
 		z.ClientMods.Ausstehend = []fensterapi.ClientModAusstehend{{ID: "sodium", Name: "Sodium", Art: "ausschalten", Text: "Sodium: ausschalten wird beim nächsten Start angewendet (die Datei ist gesperrt)."}}
 	}, nil, scroll(0))
 	add("rueckfrage", beispielModsAnsicht(jetzt), nil, nil, func(u *oberflaeche, _ time.Time) {
 		p := beispielModsPlan("plan-1")
-		u.client.mods.planErhalten(u, p, true)
+		u.modsS.mods.planErhalten(u, p, true)
 	})
 	add("rueckfrage-lang", beispielModsAnsicht(jetzt), nil, nil, func(u *oberflaeche, _ time.Time) {
 		p := beispielModsPlan("plan-1")
@@ -206,21 +218,21 @@ func beispielModsAnsichten(jetzt time.Time) []beispielMods {
 			fmt.Fprintf(&b, "\n- Mod Nummer %d installieren → mod-nummer-%d-1.0.jar (1 MB)", i, i)
 		}
 		p.Frage = b.String()
-		u.client.mods.planErhalten(u, p, true)
+		u.modsS.mods.planErhalten(u, p, true)
 	})
 	add("rueckfrage-loeschen", beispielModsAnsicht(jetzt), nil, nil, func(u *oberflaeche, _ time.Time) {
 		p := &fensterapi.ClientModsPlan{PlanID: "plan-2", Ordner: `C:\m\mods`, Aktionen: []fensterapi.ClientModPlanAktion{
 			{Art: fensterapi.ClientModEntfernen, ID: "sodium", Name: "Sodium", Von: "sodium-fabric-0.9.1+mc26.2.jar", Text: "Sodium entfernen: sodium-fabric-0.9.1+mc26.2.jar wird gelöscht"}},
 			Frage: "wanderwelt ändert im Mods-Ordner C:\\m\\mods:\n- Sodium entfernen: sodium-fabric-0.9.1+mc26.2.jar wird gelöscht\n\nAndere Dateien im Ordner fasst wanderwelt nicht an."}
-		u.client.mods.planErhalten(u, p, true)
+		u.modsS.mods.planErhalten(u, p, true)
 	})
 	add("hinweis-leerer-plan", beispielModsAnsicht(jetzt), nil, nil, func(u *oberflaeche, _ time.Time) {
-		u.client.liste.Position.First = 4
-		u.client.mods.hinweis, u.client.mods.hinweisWarn = "Im Mods-Ordner gibt es nichts zu ändern.\n- Iris Shaders: Andere Version vorhanden (v1.7.0): wanderwelt legt nichts daneben.", true
+		u.modsS.liste.Position.First = 0
+		u.modsS.mods.hinweis, u.modsS.mods.hinweisWarn = "Im Mods-Ordner gibt es nichts zu ändern.\n- Iris Shaders: Andere Version vorhanden (v1.7.0): wanderwelt legt nichts daneben.", true
 	})
 	add("plan-fehler", beispielModsAnsicht(jetzt), nil, nil, func(u *oberflaeche, _ time.Time) {
-		u.client.liste.Position.First = 4
-		u.client.mods.fehler = "Diese Rückfrage gilt nicht (mehr). Bitte neu auswählen."
+		u.modsS.liste.Position.First = 0
+		u.modsS.mods.fehler = "Diese Rückfrage gilt nicht (mehr). Bitte neu auswählen."
 	})
 	return out
 }
@@ -341,10 +353,10 @@ func neuerModsTest(t *testing.T, m *fensterapi.ClientMods, live func(*fensterapi
 		live(&z.ClientMods)
 	}
 	e := beispielClientErkennung(beispielStandardLauncher(), nil, nil)
-	b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z, client: clientDaten{e: e, ab: jetzt}, mods: modsDaten{m: m, ab: jetzt, nr: 1}}, reiterClient)
+	b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z, client: clientDaten{e: e, ab: jetzt}, mods: modsDaten{m: m, ab: jetzt, nr: 1}}, reiterMods)
 	q := &modsQuelleAttrappe{z: z, m: m}
 	b.u.d.c = q
-	mt := &modsTest{bedienTest: b, q: q, mod: &b.u.client.mods}
+	mt := &modsTest{bedienTest: b, q: q, mod: &b.u.modsS.mods}
 	mt.bild()
 	return mt
 }
@@ -417,18 +429,14 @@ func TestModsHolenNichtImTakt(t *testing.T) {
 	d.s = schnappschuss{verb: verbunden, runde: 1, z: z}
 	ctx := t.Context()
 
+	// Einmal nach dem Start, auch auf einem anderen Reiter (der Punkt am
+	// Reiter „Mods“ braucht den Stand), danach nie im Takt.
 	d.setzeReiter(reiterLog)
 	d.runde(ctx)
-	if n := len(q.gets()); n != 0 {
-		t.Fatalf("auf einem anderen Reiter geholt: %d", n)
-	}
-	d.setzeReiter(reiterClient)
-	d.runde(ctx)
-	warteBis(t, "erste Auswertung", func() bool { return d.lesen().mods.m != nil })
+	warteBis(t, "Auswertung nach dem Start", func() bool { return d.lesen().mods.m != nil })
 	if got := q.gets(); len(got) != 1 || got[0] {
-		t.Fatalf("beim Öffnen: %v, erwartet ein Aufruf ohne neu", got)
+		t.Fatalf("nach dem Start: %v, erwartet ein Aufruf ohne neu", got)
 	}
-	// Viele Runden im Takt des Zustands: keine weitere Abfrage.
 	for range 20 {
 		d.runde(ctx)
 	}
@@ -436,19 +444,31 @@ func TestModsHolenNichtImTakt(t *testing.T) {
 	if n := len(q.gets()); n != 1 {
 		t.Fatalf("im Takt geholt: %d Aufrufe", n)
 	}
+	// Beim Öffnen des Reiters „Mods“ noch einmal.
+	d.setzeReiter(reiterMods)
+	d.runde(ctx)
+	warteBis(t, "Öffnen des Reiters", func() bool { return len(q.gets()) == 2 })
+	warteBis(t, "fertig", func() bool { return !d.lesen().mods.laeuft })
+	for range 20 {
+		d.runde(ctx)
+	}
+	time.Sleep(30 * time.Millisecond)
+	if n := len(q.gets()); n != 2 {
+		t.Fatalf("im Takt geholt: %d Aufrufe", n)
+	}
 	// „Neu einlesen“.
 	d.modsNeuLaden()
 	d.runde(ctx)
-	warteBis(t, "neu einlesen", func() bool { return len(q.gets()) == 2 })
-	if got := q.gets(); !got[1] {
+	warteBis(t, "neu einlesen", func() bool { return len(q.gets()) == 3 })
+	if got := q.gets(); !got[2] {
 		t.Errorf("Neu einlesen ohne neu=1: %v", got)
 	}
 	warteBis(t, "fertig", func() bool { return !d.lesen().mods.laeuft })
 	// Reiter verlassen und wieder öffnen.
 	d.setzeReiter(reiterLog)
-	d.setzeReiter(reiterClient)
+	d.setzeReiter(reiterMods)
 	d.runde(ctx)
-	warteBis(t, "erneutes Öffnen", func() bool { return len(q.gets()) == 3 })
+	warteBis(t, "erneutes Öffnen", func() bool { return len(q.gets()) == 4 })
 	warteBis(t, "fertig", func() bool { return !d.lesen().mods.laeuft })
 	// Profilwechsel: wieder holen, danach nicht mehr.
 	q.mu.Lock()
@@ -457,13 +477,13 @@ func TestModsHolenNichtImTakt(t *testing.T) {
 	q.z = &z2
 	q.mu.Unlock()
 	d.runde(ctx)
-	warteBis(t, "Profilwechsel", func() bool { return len(q.gets()) == 4 })
+	warteBis(t, "Profilwechsel", func() bool { return len(q.gets()) == 5 })
 	warteBis(t, "fertig", func() bool { return !d.lesen().mods.laeuft })
 	for range 10 {
 		d.runde(ctx)
 	}
 	time.Sleep(30 * time.Millisecond)
-	if n := len(q.gets()); n != 4 {
+	if n := len(q.gets()); n != 5 {
 		t.Fatalf("nach dem Profilwechsel im Takt geholt: %d", n)
 	}
 	// Eine beendete Änderung: einmal neu auswerten.
@@ -473,13 +493,13 @@ func TestModsHolenNichtImTakt(t *testing.T) {
 	q.z = &z3
 	q.mu.Unlock()
 	d.runde(ctx)
-	warteBis(t, "nach der Änderung", func() bool { return len(q.gets()) == 5 })
+	warteBis(t, "nach der Änderung", func() bool { return len(q.gets()) == 6 })
 	warteBis(t, "fertig", func() bool { return !d.lesen().mods.laeuft })
 	for range 10 {
 		d.runde(ctx)
 	}
 	time.Sleep(30 * time.Millisecond)
-	if n := len(q.gets()); n != 5 {
+	if n := len(q.gets()); n != 6 {
 		t.Fatalf("die beendete Änderung löst wiederholt aus: %d", n)
 	}
 	// Fehler: der letzte gute Stand bleibt.
@@ -509,7 +529,7 @@ func TestModsAlteQuelle(t *testing.T) {
 	d := neueDaten(func() error { return nil }, nil)
 	d.c = &aktionsQuelle{}
 	d.s = schnappschuss{verb: verbunden, runde: 1, z: beispielZustand(jetzt, false, false)}
-	d.setzeReiter(reiterClient)
+	d.setzeReiter(reiterMods)
 	d.runde(t.Context())
 	if s := d.lesen(); s.mods.laeuft || s.mods.m != nil {
 		t.Fatalf("%+v", s.mods)
@@ -944,9 +964,7 @@ func TestModsNeuEinlesen(t *testing.T) {
 func TestModsTabFolge(t *testing.T) {
 	jetzt := time.Date(2026, 11, 23, 15, 30, 0, 0, time.Local)
 	b := neuerModsTest(t, beispielModsAnsicht(jetzt), nil)
-	w := &b.u.client.wahl
 	tags := map[string]any{
-		"Neu erkennen": &w.neu,
 		"Neu einlesen": &b.mod.neu,
 		"Fabric API":   b.mod.schalterFuer("fabric-api"),
 		"Entfernen FA": b.mod.entfernenFuer("fabric-api"),
@@ -971,7 +989,7 @@ func TestModsTabFolge(t *testing.T) {
 			}
 		}
 	}
-	want := []string{"Neu erkennen", "Neu einlesen", "Fabric API", "Entfernen FA", "Sodium", "Entfernen So", "DH", "Nvidium", "Iris", "Prüfen"}
+	want := []string{"Neu einlesen", "Fabric API", "Entfernen FA", "Sodium", "Entfernen So", "DH", "Nvidium", "Iris", "Prüfen"}
 	if strings.Join(reihe, ",") != strings.Join(want, ",") {
 		t.Fatalf("Tab-Folge %v, erwartet %v", reihe, want)
 	}
@@ -1033,12 +1051,12 @@ func TestModsKartenPassenInDieBreite(t *testing.T) {
 	for _, c := range beispielModsAnsichten(jetzt) {
 		for _, breite := range []int{260, 400, 720, 900} {
 			s := schnappschuss{verb: verbunden, runde: 1, z: c.z, mods: c.d, client: clientDaten{e: beispielClientErkennung(beispielStandardLauncher(), nil, nil), ab: jetzt}}
-			a := ansicht{s: s, reiter: reiterClient, vorher: c.vorher}
+			a := ansicht{s: s, reiter: reiterMods, vorher: c.vorher}
 			u := testOberflaeche(t, false, a, jetzt)
 			// Erst ein Bild, damit abgleichen die Haken setzt.
 			gtx := testKontext(&ops, image.Pt(breite, 700), 1, jetzt)
-			u.client.mods.abgleichen(gtx, u, s)
-			for i, k := range u.client.mods.karten(u, s) {
+			u.modsS.mods.abgleichen(gtx, u, s)
+			for i, k := range u.modsS.mods.karten(u, s) {
 				g := testKontext(&ops, image.Pt(breite, 3000), 1, jetzt)
 				g.Constraints = layout.Constraints{Max: image.Pt(breite, 3000)}
 				d := k(g)

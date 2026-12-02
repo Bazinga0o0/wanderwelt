@@ -42,6 +42,7 @@ var rubrikBlaetter = [anzahlRubriken][]reiter{
 var reiterNamen = [anzahlReiter]string{
 	reiterStart:              "Start",
 	reiterWelt:               "Welt",
+	reiterMods:               "Mods",
 	reiterEntdecken:          "Entdecken",
 	reiterKarte:              "Karte",
 	reiterStatistik:          "Statistik",
@@ -74,17 +75,20 @@ func (e hauptEintrag) name() string {
 	return reiterNamen[e.blatt]
 }
 
-// hauptleiste: die Einträge der Hauptleiste von links nach rechts
-// (Einstellungen und Admin ganz rechts).
+// hauptleiste: die Einträge der Hauptleiste von links nach rechts (Log und
+// Neuigkeiten ganz links, Admin ganz rechts). Die Einstellungen sind kein
+// Eintrag der Leiste, sondern das Zahnrad oben rechts im Kopf
+// (einstellungenKnopf); ihre Unterreiter stehen wie bei Admin in der
+// Unterleiste.
 var hauptleiste = []hauptEintrag{
+	blattEintrag(reiterLog),
+	blattEintrag(reiterNeuigkeiten),
 	blattEintrag(reiterStart),
 	blattEintrag(reiterWelt),
+	blattEintrag(reiterMods),
 	blattEintrag(reiterEntdecken),
 	blattEintrag(reiterKarte),
 	blattEintrag(reiterStatistik),
-	blattEintrag(reiterLog),
-	blattEintrag(reiterNeuigkeiten),
-	rubrikEintrag(rubrikEinstellungen),
 	rubrikEintrag(rubrikAdmin),
 }
 

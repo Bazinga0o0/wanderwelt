@@ -9,6 +9,12 @@ die neueste steht oben. Darunter steht je Zeile ein Eintrag der Art
 `- Neu: …`, `- Besser: …` oder `- Behoben: …`. Vor dem Taggen eines Releases
 kommt hier der Eintrag der neuen Version hinein; ein Test prüft das.
 
+## 0.1.13 – 2026-12-02
+- Neu: Die Mod-Bibliothek hat jetzt einen eigenen Reiter „Mods“. Ein grüner Punkt am Reiter zeigt, dass empfohlene Mods (etwa Distant Horizons oder die Fernsicht) noch nicht in Gebrauch sind. Wer eine Mod bewusst abwählt, sieht den Punkt dafür nicht mehr.
+- Neu: Die Fernsicht steht unter Distant Horizons. Schaltest du Distant Horizons an, geht die Fernsicht mit an; du kannst sie danach einzeln abwählen. Schaltest du Distant Horizons ab, geht sie mit aus.
+- Neu: Die Einstellungen sind jetzt ein Zahnrad oben rechts, links neben der Statusanzeige. Log und Neuigkeiten stehen ganz links in der Leiste.
+- Besser: Die Fernsicht ist in der Mod-Bibliothek jetzt vorgewählt.
+
 ## 0.1.12 – 2026-12-02
 - Neu: Fernsicht mit Distant Horizons. Mit der Client-Mod „lodsync“ holen sich Spieler ferne Chunks vom Koordinator statt vom Host-PC. Das schont die Leitung des Hosts, und die Ferne zeigt den neuesten Stand der Welt. Selbst geladene Chunks gehen immer vor.
 - Neu: Unter „Einstellungen › Client“ wählst du Launcher und Profil (Standard-Launcher, Modrinth App, Laby Client). wanderwelt erkennt die Profile und zeigt, welche zu Minecraft und Fabric passen.

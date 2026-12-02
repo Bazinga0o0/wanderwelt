@@ -65,9 +65,13 @@ func neuigkeitenUngesehen(vs []changelog.Version, laufend, gesehen string) bool 
 	return false
 }
 
-// punktAmReiter: Zeigt der Reiter r einen Punkt (hier: nur „Neuigkeiten“, solange
-// es Ungesehenes gibt und der Reiter nicht offen ist)?
+// punktAmReiter: Zeigt der Reiter r einen Punkt? „Neuigkeiten“, solange es
+// Ungesehenes gibt, „Mods“, solange Empfohlenes nicht benutzt wird
+// (modsUnbenutzt); beides nur, wenn der Reiter nicht offen ist.
 func (u *oberflaeche) punktAmReiter(r reiter, z *fensterapi.Zustand) bool {
+	if r == reiterMods {
+		return u.reiter != reiterMods && modsUnbenutzt(u.modsStand)
+	}
 	if r != reiterNeuigkeiten || u.reiter == reiterNeuigkeiten {
 		return false
 	}

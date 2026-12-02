@@ -27,9 +27,6 @@ type clientAnsicht struct {
 
 	// Launcher und Profil für die Client-Mods (clientwahl.go).
 	wahl wahlAnsicht
-
-	// Mod-Bibliothek unter der Wahl (clientmods.go).
-	mods modsAnsicht
 }
 
 func (v *clientAnsicht) layout(gtx layout.Context, u *oberflaeche, s schnappschuss) layout.Dimensions {
@@ -38,11 +35,9 @@ func (v *clientAnsicht) layout(gtx layout.Context, u *oberflaeche, s schnappschu
 	l, p := v.wahl.gewaehlt(s.z, gtx.Now, s.runde)
 	sel := [2]string{l, p}
 	v.wahl.abgleichen(gtx, u, s, sel)
-	v.mods.abgleichen(gtx, u, s)
 	// Die Klicks können die Wahl schon geändert haben.
 	l, p = v.wahl.gewaehlt(s.z, gtx.Now, s.runde)
 	teile := v.wahl.karten(u, s, [2]string{l, p})
-	teile = append(teile, v.mods.karten(u, s)...)
 	teile = append(teile,
 		func(gtx layout.Context) layout.Dimensions { return v.launcherKarte(gtx, u) },
 		func(gtx layout.Context) layout.Dimensions { return v.windowsKarte(gtx, u) },

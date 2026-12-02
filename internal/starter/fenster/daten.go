@@ -57,6 +57,7 @@ type reiter int
 const (
 	reiterStart reiter = iota
 	reiterWelt
+	reiterMods // Mod-Bibliothek (modsseite.go)
 	reiterEntdecken
 	reiterKarte // Mitglieder, nur mit Kartenstand der Welt (karte.go)
 	reiterStatistik
@@ -275,7 +276,9 @@ func (d *daten) setzeReiter(r reiter) {
 	d.reiter = r
 	if alt != r && r == reiterClient {
 		d.s.client.ab = time.Time{} // beim Öffnen des Reiters neu prüfen
-		d.s.mods.ab = time.Time{}
+	}
+	if alt != r && r == reiterMods {
+		d.s.mods.ab = time.Time{} // beim Öffnen des Reiters neu einlesen
 	}
 	d.mu.Unlock()
 	if alt != r {
@@ -514,7 +517,7 @@ func (d *daten) runde(ctx context.Context) {
 	d.gesundheitRunde(ctx, c, r, admin)
 	d.serverRunde(ctx, c, r, admin)
 	d.clientRunde(ctx, c, r)
-	d.modsRunde(ctx, c, r)
+	d.modsRunde(ctx, c)
 
 	d.mu.Lock()
 	geaendert := !gleich(alt, d.s)

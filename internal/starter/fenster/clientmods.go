@@ -2,17 +2,19 @@ package fenster
 
 import (
 	"fmt"
+	"image"
 	"image/color"
 	"strings"
 	"time"
 
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/widget"
 
 	"github.com/Bazinga0o0/wanderwelt/internal/starter/fensterapi"
 )
 
-// Einstellungen › Client: Mod-Bibliothek. Katalog der Client-Mods mit Haken
+// Reiter „Mods“: Mod-Bibliothek. Katalog der Client-Mods mit Haken
 // und Zustand im Mods-Ordner des gewählten Profils. Die Instanz rechnet
 // (Paket modlib, Endpunkte in fensterapi/clientmods.go), das Fenster stellt
 // nur dar und fragt:
@@ -130,6 +132,13 @@ func (v *modsAnsicht) abgleichen(gtx layout.Context, u *oberflaeche, s schnappsc
 		v.gestartet = time.Time{} // der Zustand zeigt die Änderung
 	}
 	sicht := v.sicht(u, s)
+	if m := s.mods.m; m != nil && sicht.aenderbar {
+		for _, e := range m.Eintraege {
+			if e.Waehlbar && v.schalterFuer(e.ID).Update(gtx) {
+				v.kopplung(m, e)
+			}
+		}
+	}
 
 	if v.neu.Clicked(gtx) && !s.mods.laeuft && !sicht.sperre {
 		v.fehler, v.hinweis = "", ""
@@ -148,6 +157,34 @@ func (v *modsAnsicht) abgleichen(gtx layout.Context, u *oberflaeche, s schnappsc
 	if v.weg.Clicked(gtx) {
 		v.ausgeblendet = modsErgebnisKennung(live)
 	}
+}
+
+// kopplung: Der Haken von e wurde umgelegt. Ein Eintrag mit Unter-Einträgen
+// (Distant Horizons → Fernsicht) nimmt sie mit: Schaltet man ihn an, gehen
+// die wählbaren Unter-Einträge mit an (der Nutzer darf sie danach einzeln
+// wieder abwählen); schaltet man ihn ab, gehen sie aus, weil sie ohne ihn
+// nichts tun.
+func (v *modsAnsicht) kopplung(m *fensterapi.ClientMods, e fensterapi.ClientModEintrag) {
+	an := v.schalterFuer(e.ID).Value
+	for _, k := range modsKinderVon(m.Eintraege, e.ID) {
+		if k.Waehlbar {
+			v.schalterFuer(k.ID).Value = an
+		}
+	}
+}
+
+// eingerueckt zeichnet w eingerückt, mit senkrechtem Strich links (der Eintrag
+// gehört zum darüber).
+func (v *modsAnsicht) eingerueckt(gtx layout.Context, u *oberflaeche, w layout.Widget) layout.Dimensions {
+	t := u.th
+	m := op.Record(gtx.Ops)
+	dims := layout.Inset{Left: 18}.Layout(gtx, w)
+	call := m.Stop()
+	st := op.Offset(image.Pt(gtx.Dp(6), 0)).Push(gtx.Ops)
+	rechteck(gtx, image.Pt(gtx.Dp(2), dims.Size.Y), t.f.rand, gtx.Dp(1))
+	st.Pop()
+	call.Add(gtx.Ops)
+	return dims
 }
 
 // modsEntfernbar: Der Eintrag hat eine eigene Datei, die sich löschen lässt.
@@ -335,7 +372,7 @@ func (v *modsAnsicht) karten(u *oberflaeche, s schnappschuss) []layout.Widget {
 			txt = m.Hinweis
 		}
 		if txt == "" {
-			txt = "Wähle zuerst ein Profil (oben), dann kannst du Mods auswählen."
+			txt = "Wähle zuerst unter Einstellungen › Client ein Profil, dann kannst du Mods auswählen."
 		}
 		add(func(gtx layout.Context) layout.Dimensions {
 			return t.meldung(gtx, meldungInfo, "Noch keine Änderungen möglich", txt+" Bis dahin kannst du den Katalog nur ansehen.")
@@ -424,7 +461,7 @@ func (v *modsAnsicht) karten(u *oberflaeche, s schnappschuss) []layout.Widget {
 	}
 	for _, k := range modsGruppen(m.Eintraege) {
 		add(func(gtx layout.Context) layout.Dimensions {
-			return v.kategorieKarte(gtx, u, sicht, k.name, k.eintraege)
+			return v.kategorieKarte(gtx, u, sicht, k)
 		})
 	}
 	add(func(gtx layout.Context) layout.Dimensions { return v.aktionKarte(gtx, u, sicht) })
@@ -452,33 +489,61 @@ func (v *modsAnsicht) ergebnisSichtbar(m fensterapi.ClientMods) bool {
 type modsGruppe struct {
 	name      string
 	eintraege []fensterapi.ClientModEintrag
+	// unter: die Einträge (nach ID), die eingerückt unter dem vorigen stehen.
+	unter map[string]bool
 }
 
 // modsGruppen ordnet die Einträge nach Kategorie (Reihenfolge der Konstanten,
 // unbekannte zuletzt als „WEITERE“); leere Gruppen fehlen.
+//
+// Einträge aus modsUnter (lodsync) stehen nicht in ihrer eigenen Kategorie,
+// sondern eingerückt direkt unter ihrem Elternteil (Distant Horizons), sofern
+// es im Katalog steht.
 func modsGruppen(es []fensterapi.ClientModEintrag) []modsGruppe {
+	ids := map[string]bool{}
+	for _, e := range es {
+		ids[e.ID] = true
+	}
+	// oben: die Einträge, die in ihrer Kategorie stehen.
+	var oben []fensterapi.ClientModEintrag
+	for _, e := range es {
+		if p, ok := modsUnter[e.ID]; ok && ids[p] {
+			continue
+		}
+		oben = append(oben, e)
+	}
+	mitKindern := func(g *modsGruppe, e fensterapi.ClientModEintrag) {
+		g.eintraege = append(g.eintraege, e)
+		for _, k := range modsKinderVon(es, e.ID) {
+			g.eintraege = append(g.eintraege, k)
+			if g.unter == nil {
+				g.unter = map[string]bool{}
+			}
+			g.unter[k.ID] = true
+		}
+	}
 	var out []modsGruppe
 	bekannt := map[string]bool{}
 	for _, k := range modsKategorien {
 		bekannt[k.id] = true
-		var g []fensterapi.ClientModEintrag
-		for _, e := range es {
+		g := modsGruppe{name: k.name}
+		for _, e := range oben {
 			if e.Kategorie == k.id {
-				g = append(g, e)
+				mitKindern(&g, e)
 			}
 		}
-		if len(g) > 0 {
-			out = append(out, modsGruppe{name: k.name, eintraege: g})
+		if len(g.eintraege) > 0 {
+			out = append(out, g)
 		}
 	}
-	var rest []fensterapi.ClientModEintrag
-	for _, e := range es {
+	rest := modsGruppe{name: "WEITERE"}
+	for _, e := range oben {
 		if !bekannt[e.Kategorie] {
-			rest = append(rest, e)
+			mitKindern(&rest, e)
 		}
 	}
-	if len(rest) > 0 {
-		out = append(out, modsGruppe{name: "WEITERE", eintraege: rest})
+	if len(rest.eintraege) > 0 {
+		out = append(out, rest)
 	}
 	return out
 }
@@ -567,18 +632,27 @@ func (v *modsAnsicht) gpuKarte(gtx layout.Context, u *oberflaeche, g fensterapi.
 }
 
 // kategorieKarte: die Einträge einer Kategorie, durch Linien getrennt.
-func (v *modsAnsicht) kategorieKarte(gtx layout.Context, u *oberflaeche, sicht modsSicht, name string, es []fensterapi.ClientModEintrag) layout.Dimensions {
+func (v *modsAnsicht) kategorieKarte(gtx layout.Context, u *oberflaeche, sicht modsSicht, g modsGruppe) layout.Dimensions {
 	t := u.th
 	return t.karteAbstand(gtx, 20, func(gtx layout.Context) layout.Dimensions {
 		kinder := []layout.FlexChild{
-			layout.Rigid(t.klein(name)),
+			layout.Rigid(t.klein(g.name)),
 			layout.Rigid(layout.Spacer{Height: 12}.Layout),
 		}
-		for i, e := range es {
-			if i > 0 {
+		for i, e := range g.eintraege {
+			unter := g.unter[e.ID]
+			switch {
+			case i > 0 && unter:
+				kinder = append(kinder, layout.Rigid(layout.Spacer{Height: 10}.Layout))
+			case i > 0:
 				kinder = append(kinder, layout.Rigid(layout.Spacer{Height: 14}.Layout), layout.Rigid(t.trenner), layout.Rigid(layout.Spacer{Height: 14}.Layout))
 			}
-			kinder = append(kinder, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return v.eintrag(gtx, u, sicht, e) }))
+			kinder = append(kinder, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				if !unter {
+					return v.eintrag(gtx, u, sicht, e)
+				}
+				return v.eingerueckt(gtx, u, func(gtx layout.Context) layout.Dimensions { return v.eintrag(gtx, u, sicht, e) })
+			}))
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kinder...)
 	})

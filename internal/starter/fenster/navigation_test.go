@@ -21,9 +21,10 @@ func namenDer(es []hauptEintrag) []string {
 	return ns
 }
 
-// Die Hauptleiste je Rolle, mit und ohne Karte: Einstellungen und Admin ganz
-// rechts, Admin nur für Admins, Karte nur mit Kartenstand, „Hosten“ gibt es
-// nicht mehr.
+// Die Hauptleiste je Rolle, mit und ohne Karte: Log und Neuigkeiten ganz
+// links, Admin ganz rechts (nur für Admins), Karte nur mit Kartenstand;
+// Einstellungen sind das Zahnrad im Kopf und kein Eintrag der Leiste;
+// „Hosten“ gibt es nicht mehr.
 func TestHauptleisteJeRolle(t *testing.T) {
 	jetzt := time.Date(2026, 11, 23, 15, 30, 0, 0, time.Local)
 	for _, c := range []struct {
@@ -32,10 +33,10 @@ func TestHauptleisteJeRolle(t *testing.T) {
 		karte bool
 		want  []string
 	}{
-		{"Mitglied ohne Karte", false, false, []string{"Start", "Welt", "Entdecken", "Statistik", "Log", "Neuigkeiten", "Einstellungen"}},
-		{"Mitglied mit Karte", false, true, []string{"Start", "Welt", "Entdecken", "Karte", "Statistik", "Log", "Neuigkeiten", "Einstellungen"}},
-		{"Admin ohne Karte", true, false, []string{"Start", "Welt", "Entdecken", "Statistik", "Log", "Neuigkeiten", "Einstellungen", "Admin"}},
-		{"Admin mit Karte", true, true, []string{"Start", "Welt", "Entdecken", "Karte", "Statistik", "Log", "Neuigkeiten", "Einstellungen", "Admin"}},
+		{"Mitglied ohne Karte", false, false, []string{"Log", "Neuigkeiten", "Start", "Welt", "Mods", "Entdecken", "Statistik"}},
+		{"Mitglied mit Karte", false, true, []string{"Log", "Neuigkeiten", "Start", "Welt", "Mods", "Entdecken", "Karte", "Statistik"}},
+		{"Admin ohne Karte", true, false, []string{"Log", "Neuigkeiten", "Start", "Welt", "Mods", "Entdecken", "Statistik", "Admin"}},
+		{"Admin mit Karte", true, true, []string{"Log", "Neuigkeiten", "Start", "Welt", "Mods", "Entdecken", "Karte", "Statistik", "Admin"}},
 	} {
 		z := karteZustand(jetzt, c.admin)
 		if !c.karte {
@@ -158,20 +159,20 @@ func TestUnterleisteTastatur(t *testing.T) {
 	z := beispielZustand(time.Date(2026, 11, 23, 15, 30, 0, 0, time.Local), true, false)
 	b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z}, reiterHost)
 	b.bild()
-	// Start, Welt, Entdecken, Statistik, Log, Neuigkeiten, Einstellungen, Admin,
+	// Zahnrad, Log, Neuigkeiten, Start, Welt, Mods, Entdecken, Statistik, Admin,
 	// dann Host, Benachrichtigungen.
-	for range 10 {
+	for range 11 {
 		b.r.MoveFocus(key.FocusForward)
 	}
 	if !b.r.Source().Focused(&b.u.tabs[reiterBenachrichtigungen]) {
-		t.Fatal("Fokus nach 10× Tab nicht auf „Benachrichtigungen“")
+		t.Fatal("Fokus nach 11× Tab nicht auf „Benachrichtigungen“")
 	}
 	b.r.ClickFocus()
 	b.bild()
 	if b.u.reiter != reiterBenachrichtigungen {
 		t.Fatalf("Reiter nach Tastatur-Klick: %q", reiterNamen[b.u.reiter])
 	}
-	// Die Hauptleiste: Fokus auf „Admin“ (8. Tab) öffnet den Admin-Bereich.
+	// Die Hauptleiste: Fokus auf „Admin“ (9. Tab) öffnet den Admin-Bereich.
 	for range 2 { // „Host“, dann „Admin“
 		b.r.MoveFocus(key.FocusBackward)
 	}

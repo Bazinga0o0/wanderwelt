@@ -84,6 +84,7 @@ type oberflaeche struct {
 	host   hostAnsicht
 	benach benachAnsicht
 	client clientAnsicht
+	modsS  modsSeite
 	mitgl  mitgliederAnsicht
 	log    logAnsicht
 	stat   statistikAnsicht
@@ -96,6 +97,10 @@ type oberflaeche struct {
 	entd    entdeckenAnsicht
 
 	zeigeEntdeckenGesehen bool
+
+	// modsStand: die letzte Auswertung der Mod-Bibliothek (für den Punkt am
+	// Reiter „Mods“; wird in jedem Bild aus dem Schnappschuss gesetzt).
+	modsStand *fensterapi.ClientMods
 }
 
 func neueOberflaeche(th *thema, d *daten) *oberflaeche {
@@ -105,6 +110,7 @@ func neueOberflaeche(th *thema, d *daten) *oberflaeche {
 	u.host.liste.Axis = layout.Vertical
 	u.benach.liste.Axis = layout.Vertical
 	u.client.liste.Axis = layout.Vertical
+	u.modsS.liste.Axis = layout.Vertical
 	u.mitgl.liste.Axis = layout.Vertical
 	u.entd.liste.Axis = layout.Vertical
 	u.log.liste.Axis = layout.Vertical
@@ -239,6 +245,12 @@ func (u *oberflaeche) kopf(gtx layout.Context, s schnappschuss, admin bool) layo
 					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 						return layout.Dimensions{Size: image.Pt(gtx.Constraints.Min.X, 0)}
 					}),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						if s.verb != verbunden || s.z == nil {
+							return layout.Dimensions{}
+						}
+						return layout.Inset{Right: 10}.Layout(gtx, u.einstellungenKnopf)
+					}),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.zustandsMarke(gtx, s) }),
 				)
 			})
@@ -249,6 +261,7 @@ func (u *oberflaeche) kopf(gtx layout.Context, s schnappschuss, admin bool) layo
 				return layout.Dimensions{Size: image.Pt(0, gtx.Dp(10))}
 			}
 			return layout.Inset{Left: leistenRand, Right: 20}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				u.modsStand = s.mods.m
 				return u.reiterLeiste(gtx, admin, s.z)
 			})
 		}),
@@ -339,6 +352,8 @@ func (u *oberflaeche) inhalt(gtx layout.Context, s schnappschuss, admin bool) la
 		return u.benach.layout(gtx, u, s)
 	case reiterClient:
 		return u.client.layout(gtx, u, s)
+	case reiterMods:
+		return u.modsS.layout(gtx, u, s)
 	case reiterEntdecken:
 		return u.entd.layout(gtx, u, s)
 	case reiterMitglieder:

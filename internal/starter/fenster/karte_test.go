@@ -245,24 +245,26 @@ func TestReiterKarteKlickUndTabFolge(t *testing.T) {
 		if got := len(hauptleisteFuer(c.admin, z)); got != c.tabs {
 			t.Errorf("%s: %d Einträge in der Hauptleiste, want %d", c.name, got, c.tabs)
 		}
-		// Karte steht hinter Start, Welt, Entdecken: der vierte Tab; ohne sie
-		// hat dort „Statistik“ den Fokus.
-		for range 4 {
+		// Tab 1 ist das Zahnrad; Karte steht hinter Log, Neuigkeiten, Start,
+		// Welt, Mods, Entdecken: der achte Tab; ohne sie hat dort „Statistik“
+		// den Fokus.
+		for range 8 {
 			b.r.MoveFocus(key.FocusForward)
 		}
 		if got := b.r.Source().Focused(&b.u.tabs[reiterKarte]); got != c.karte {
-			t.Errorf("%s: nach 4× Tab Fokus auf „Karte“ = %v, want %v", c.name, got, c.karte)
+			t.Errorf("%s: nach 8× Tab Fokus auf „Karte“ = %v, want %v", c.name, got, c.karte)
 		}
-		// Weiter bis zum letzten Eintrag (ganz rechts): Admin, sonst Einstellungen.
-		for range c.tabs - 4 {
+		// Weiter bis zum letzten Eintrag (ganz rechts): Admin, sonst Statistik.
+		for range c.tabs + 1 - 8 {
 			b.r.MoveFocus(key.FocusForward)
 		}
-		letzte := rubrikEinstellungen
+		var letzte any = &b.u.tabs[reiterStatistik]
+		name := reiterNamen[reiterStatistik]
 		if c.admin {
-			letzte = rubrikAdmin
+			letzte, name = &b.u.rubrikTabs[rubrikAdmin], rubrikNamen[rubrikAdmin]
 		}
-		if !b.r.Source().Focused(&b.u.rubrikTabs[letzte]) {
-			t.Errorf("%s: nach %d× Tab nicht auf dem letzten Eintrag %q", c.name, c.tabs, rubrikNamen[letzte])
+		if !b.r.Source().Focused(letzte) {
+			t.Errorf("%s: nach %d× Tab nicht auf dem letzten Eintrag %q", c.name, c.tabs+1, name)
 		}
 		b.u.tabs[reiterKarte].Click()
 		b.bild()

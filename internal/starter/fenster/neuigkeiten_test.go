@@ -143,13 +143,12 @@ func TestNeuigkeitenVersionDesFensters(t *testing.T) {
 // öffnen, wie die anderen.
 func TestNeuigkeitenTabFolge(t *testing.T) {
 	b := neuigkeitenTest(t, "0.1.11", "", reiterStart)
-	// Admin ohne Karte: Start, Welt, Entdecken, Statistik, Log, dann „Neuigkeiten“
-	// als sechster Eintrag der Hauptleiste.
-	for range 6 {
+	// Zahnrad, Log, dann „Neuigkeiten“ als dritter Tab.
+	for range 3 {
 		b.r.MoveFocus(key.FocusForward)
 	}
 	if !b.r.Source().Focused(&b.u.tabs[reiterNeuigkeiten]) {
-		t.Fatal("Fokus nach 6× Tab nicht auf „Neuigkeiten“")
+		t.Fatal("Fokus nach 3× Tab nicht auf „Neuigkeiten“")
 	}
 	b.r.ClickFocus()
 	b.bild()

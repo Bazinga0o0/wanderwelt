@@ -86,20 +86,20 @@ func TestBedienung(t *testing.T) {
 	}
 
 	bild()
-	// Reihenfolge: Start, Welt, Entdecken, Statistik, Log, Neuigkeiten, Einstellungen,
-	// Admin (nur Admins), dann „Spielen“
+	// Reihenfolge: Zahnrad (Einstellungen), Log, Neuigkeiten, Start, Welt, Mods,
+	// Entdecken, Statistik, Admin (nur Admins), dann „Spielen“
 	// (mit Weltauswahl kommen deren Knöpfe davor, siehe TestWeltAuswahlTabFolge).
-	vor(9)
+	vor(10)
 	r.ClickFocus()
 	bild()
 	if got := warteAktionen(1); len(got) != 1 || got[0] != "play null" {
 		t.Fatalf("Spielen: Aktionen %q", got)
 	}
 
-	// Reiter Welt (zweiter Reiter); frischer Router, Fokus von vorn.
+	// Reiter Welt (nach Zahnrad, Log, Neuigkeiten, Start der fünfte Tab); frischer Router, Fokus von vorn.
 	r = input.Router{}
 	bild()
-	vor(2)
+	vor(5)
 	r.ClickFocus()
 	bild()
 	if u.reiter != reiterWelt {
@@ -233,9 +233,9 @@ func TestGespeichertBleibt(t *testing.T) {
 	alt := z.Profil
 	b := neuerBedienTest(t, schnappschuss{verb: verbunden, runde: 1, z: z, mitglieder: beispielMitglieder()}, reiterHost)
 	b.bild()
-	// Schalter Dauerbetrieb per Tastatur: acht Hauptreiter, drei Unterreiter,
-	// C2ME, Dauerbetrieb.
-	for range 13 {
+	// Schalter Dauerbetrieb per Tastatur: Zahnrad, acht Hauptreiter, drei
+	// Unterreiter, C2ME, Dauerbetrieb.
+	for range 14 {
 		b.r.MoveFocus(key.FocusForward)
 	}
 	if !b.r.Source().Focused(&b.u.host.dauer) {
@@ -283,7 +283,7 @@ func TestGespeichertBleibt(t *testing.T) {
 	b.u.reiter = reiterMitglieder
 	b.r = input.Router{}
 	b.bild()
-	for range 13 { // acht Hauptreiter, drei Unterreiter, „ändern“ von Jonas, dann sein Admin-Schalter
+	for range 14 { // Zahnrad, acht Hauptreiter, drei Unterreiter, „ändern“ von Jonas, dann sein Admin-Schalter
 		b.r.MoveFocus(key.FocusForward)
 	}
 	b.r.ClickFocus()
@@ -390,8 +390,8 @@ func TestBeitrittsanfragenBedienung(t *testing.T) {
 	b := neuerBedienTest(t, s, reiterMitglieder)
 	b.bild()
 
-	// Fokus: acht Hauptreiter, drei Unterreiter, dann „Annehmen“ der ersten Anfrage.
-	for range 12 {
+	// Fokus: Zahnrad, acht Hauptreiter, drei Unterreiter, dann „Annehmen“ der ersten Anfrage.
+	for range 13 {
 		b.r.MoveFocus(key.FocusForward)
 	}
 	b.r.ClickFocus()

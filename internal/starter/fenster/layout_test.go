@@ -161,7 +161,13 @@ func beispielAnsichten(jetzt time.Time) []ansicht {
 		s := voll(c.z)
 		s.client = clientDaten{e: beispielClientErkennung(beispielStandardLauncher(), beispielModrinthLauncher(), beispielLabyLauncher()), ab: jetzt}
 		s.mods = c.d
-		add("einstellungen-client-"+c.name, s, reiterClient, c.vorher)
+		add(c.name, s, reiterMods, c.vorher)
+	}
+	// Punkt am Reiter „Mods“ (Nvidium empfohlen, nicht installiert), Reiter Start.
+	if ms := beispielModsAnsichten(jetzt); len(ms) > 0 {
+		s := voll(ms[0].z)
+		s.mods = ms[0].d
+		add("start-mods-punkt", s, reiterStart, nil)
 	}
 	ohneRAM := beispielZustand(jetzt, false, false)
 	ohneRAM.RAMTotalMB, ohneRAM.Profil.C2ME = 0, false

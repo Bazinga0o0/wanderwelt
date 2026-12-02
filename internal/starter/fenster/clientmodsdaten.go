@@ -7,12 +7,13 @@ import (
 	"github.com/Bazinga0o0/wanderwelt/internal/starter/fensterapi"
 )
 
-// Datenschicht der Mod-Bibliothek (Einstellungen › Client): Die Instanz wertet
-// den Mods-Ordner des gewählten Profils aus. Das kann bei großen Ordnern
-// dauern und gehört deshalb NICHT in den Takt des Zustands: Das Fenster fragt
-// GET /v1/clientmods in einer eigenen Goroutine und nur bei sichtbarem Reiter
+// Datenschicht der Mod-Bibliothek (Reiter „Mods“): Die Instanz wertet den
+// Mods-Ordner des gewählten Profils aus. Das kann bei großen Ordnern dauern
+// und gehört deshalb NICHT in den Takt des Zustands: Das Fenster fragt
+// GET /v1/clientmods in einer eigenen Goroutine, und zwar nur
 //
-//   - beim Öffnen des Reiters,
+//   - einmal nach dem Start (der grüne Punkt am Reiter „Mods“ braucht den Stand),
+//   - beim Öffnen des Reiters „Mods“,
 //   - nach einem Wechsel von Launcher oder Profil,
 //   - auf „Neu einlesen“ (dann mit neu=1),
 //   - einmal, wenn eine Änderung (Anwenden) zu Ende gegangen ist.
@@ -63,9 +64,9 @@ func modsSchluessel(z *fensterapi.Zustand) string {
 	return w.Launcher + "\x00" + w.ProfilID + "\x00" + w.ModsOrdner + "\x00" + v
 }
 
-// modsRunde wertet den Mods-Ordner aus, wenn der Reiter Client sichtbar ist
-// und einer der Anlässe oben vorliegt – sonst nie (kein Takt).
-func (d *daten) modsRunde(ctx context.Context, c quelle, r reiter) {
+// modsRunde wertet den Mods-Ordner aus, wenn einer der Anlässe oben vorliegt –
+// sonst nie (kein Takt).
+func (d *daten) modsRunde(ctx context.Context, c quelle) {
 	mq, ok := c.(modsQuelle)
 	d.mu.Lock()
 	md := &d.s.mods
@@ -78,7 +79,7 @@ func (d *daten) modsRunde(ctx context.Context, c quelle, r reiter) {
 			fertig = a.Gestartet
 		}
 	}
-	hole := ok && r == reiterClient && z != nil && !md.laeuft &&
+	hole := ok && z != nil && !md.laeuft &&
 		(md.neu || md.ab.IsZero() || key != md.schluessel || (!fertig.IsZero() && !fertig.Equal(md.fertig)))
 	neu := md.neu
 	if hole {
