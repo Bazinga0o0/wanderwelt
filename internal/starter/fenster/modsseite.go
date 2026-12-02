@@ -1,6 +1,9 @@
 package fenster
 
 import (
+	"image"
+	"strconv"
+
 	"gioui.org/layout"
 	"gioui.org/widget"
 
@@ -17,7 +20,54 @@ type modsSeite struct {
 
 func (v *modsSeite) layout(gtx layout.Context, u *oberflaeche, s schnappschuss) layout.Dimensions {
 	v.mods.abgleichen(gtx, u, s)
-	return seite(gtx, &v.liste, v.mods.karten(u, s))
+	teile := v.mods.karten(u, s)
+	// Platz unter der letzten Karte, damit die feste Leiste nichts verdeckt.
+	teile = append(teile, func(gtx layout.Context) layout.Dimensions {
+		return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, gtx.Dp(modsLeistenPlatz))}
+	})
+	gtx.Constraints.Min = gtx.Constraints.Max // die Leiste klebt am unteren Fensterrand
+	return layout.Stack{Alignment: layout.SE}.Layout(gtx,
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions { return seite(gtx, &v.liste, teile) }),
+		layout.Stacked(func(gtx layout.Context) layout.Dimensions { return v.uebernehmen(gtx, u, s) }),
+	)
+}
+
+// modsLeistenPlatz: Höhe der festen Leiste samt Rand (Platz am Listenende).
+const modsLeistenPlatz = 72
+
+// uebernehmen ist die feste Leiste unten rechts im Reiter „Mods“ (bewegt sich
+// nicht mit der Liste): „Änderungen übernehmen“, solange die Haken nicht dem
+// entsprechen, was im Mods-Ordner ist. Ohne Abweichung gibt es sie nicht. Der
+// Knopf fragt wie bisher erst den Plan ab; erst die Rückfrage ändert etwas.
+func (v *modsSeite) uebernehmen(gtx layout.Context, u *oberflaeche, s schnappschuss) layout.Dimensions {
+	t := u.th
+	sicht := v.mods.sicht(u, s)
+	n := v.mods.anzahlOffen(sicht.m)
+	if n == 0 {
+		return layout.Dimensions{}
+	}
+	txt := plural(n, "1 Änderung", strconv.Itoa(n)+" Änderungen") + " noch nicht übernommen"
+	label := "Änderungen übernehmen"
+	if v.mods.planWartet {
+		label = "Prüft …"
+	}
+	return layout.Inset{Left: 20, Right: 20, Bottom: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return hinterlegt(gtx, t.f.flaeche, t.f.rand, 14, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: 10, Bottom: 10, Left: 16, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						// Der Text bricht um, lässt dem Knopf aber seinen Platz.
+						gtx.Constraints.Max.X = max(gtx.Dp(80), min(gtx.Constraints.Max.X-gtx.Dp(230), gtx.Dp(280)))
+						return t.text(gtx, schrift{groesse: 13, farbe: t.f.text}, txt)
+					}),
+					layout.Rigid(layout.Spacer{Width: 14}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return t.knopf(gtx, &v.mods.pruefen, label, knopfHaupt, sicht.aenderbar)
+					}),
+				)
+			})
+		})
+	})
 }
 
 // modsUnter: Mods, die zu einem anderen gehören. Sie stehen im Reiter

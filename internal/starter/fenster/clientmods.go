@@ -208,6 +208,44 @@ func (v *modsAnsicht) geaendert(e fensterapi.ClientModEintrag) bool {
 	return e.Waehlbar && v.schalterFuer(e.ID).Value != e.Haken
 }
 
+// offen: Der Haken von e (oder, was e braucht, weil ein anderer Haken es
+// verlangt) entspricht nicht dem, was im Mods-Ordner ist, oder weicht vom
+// gespeicherten Wunsch ab: Es gibt etwas zu übernehmen. gebraucht ist das
+// Ergebnis von gebrauchtVon. Nicht wählbare Einträge und Einträge, deren
+// Änderung schon als ausstehend gemerkt ist (gesperrte Datei), zählen nicht.
+func (v *modsAnsicht) offen(e fensterapi.ClientModEintrag, gebraucht map[string][]string) bool {
+	if !e.Waehlbar {
+		return false
+	}
+	if v.geaendert(e) {
+		return true
+	}
+	if e.Ausstehend != "" {
+		return false
+	}
+	soll := v.schalterFuer(e.ID).Value || len(gebraucht[e.ID]) > 0
+	eigen := e.Status == fensterapi.ClientModEigen || e.Status == fensterapi.ClientModUpdate
+	if soll {
+		return !modsInBetrieb(e) || e.Status == fensterapi.ClientModUpdate
+	}
+	return eigen && e.An // abgewählt, aber die eigene Datei ist noch an
+}
+
+// anzahlOffen: wie viele Einträge etwas zu übernehmen haben (offen).
+func (v *modsAnsicht) anzahlOffen(m *fensterapi.ClientMods) int {
+	if m == nil || !m.Gelesen {
+		return 0
+	}
+	gebraucht := v.gebrauchtVon(m)
+	n := 0
+	for _, e := range m.Eintraege {
+		if v.offen(e, gebraucht) {
+			n++
+		}
+	}
+	return n
+}
+
 func (v *modsAnsicht) anzahlGeaendert(m *fensterapi.ClientMods) int {
 	n := 0
 	if m == nil {
@@ -464,7 +502,6 @@ func (v *modsAnsicht) karten(u *oberflaeche, s schnappschuss) []layout.Widget {
 			return v.kategorieKarte(gtx, u, sicht, k)
 		})
 	}
-	add(func(gtx layout.Context) layout.Dimensions { return v.aktionKarte(gtx, u, sicht) })
 	return teile
 }
 
@@ -811,9 +848,9 @@ func (v *modsAnsicht) eintrag(gtx layout.Context, u *oberflaeche, sicht modsSich
 				"Wird von "+liste(von)+" gebraucht und deshalb mit installiert.")))
 		}
 	}
-	if v.geaendert(e) {
+	if sicht.m != nil && gelesen && v.offen(e, v.gebrauchtVon(sicht.m)) {
 		text = append(text, layout.Rigid(layout.Spacer{Height: 6}.Layout), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return t.chip(gtx, "Änderung vorgemerkt – noch nicht angewendet", t.f.akzentHell, t.f.akzentText)
+			return t.chip(gtx, "Änderung vorgemerkt – noch nicht übernommen", t.f.akzentHell, t.f.akzentText)
 		}))
 	}
 	zeile := layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -835,38 +872,6 @@ func (v *modsAnsicht) eintrag(gtx layout.Context, u *oberflaeche, sicht modsSich
 		}))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kinder...)
-}
-
-// aktionKarte: „Änderungen prüfen“.
-func (v *modsAnsicht) aktionKarte(gtx layout.Context, u *oberflaeche, sicht modsSicht) layout.Dimensions {
-	t := u.th
-	n := v.anzahlGeaendert(sicht.m)
-	txt := "Setze oder entferne Haken und lass dann prüfen, was wanderwelt ändern würde. Erst nach deiner Bestätigung geschieht etwas."
-	if n > 0 {
-		txt = fmt.Sprintf("Du hast %s geändert. Noch nichts ist angewendet: wanderwelt zeigt dir erst, was es ändern würde, und fragt vorher nach.",
-			plural(n, "1 Haken", fmt.Sprintf("%d Haken", n)))
-	}
-	if sicht.live.Aktion.Laeuft {
-		txt = "Eine Änderung läuft gerade; solange sind Haken und Knöpfe gesperrt."
-	}
-	return t.karteAbstand(gtx, 20, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(t.titel("Änderungen")),
-					layout.Rigid(t.leise(txt)),
-				)
-			}),
-			layout.Rigid(layout.Spacer{Width: 16}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				l := "Änderungen prüfen"
-				if v.planWartet {
-					l = "Prüft …"
-				}
-				return t.knopf(gtx, &v.pruefen, l, knopfHaupt, sicht.aenderbar)
-			}),
-		)
-	})
 }
 
 // laufKarte: Fortschritt der laufenden Änderung (aus Zustand.ClientMods.Aktion).

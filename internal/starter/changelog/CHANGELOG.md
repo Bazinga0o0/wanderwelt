@@ -9,6 +9,9 @@ die neueste steht oben. Darunter steht je Zeile ein Eintrag der Art
 `- Neu: …`, `- Besser: …` oder `- Behoben: …`. Vor dem Taggen eines Releases
 kommt hier der Eintrag der neuen Version hinein; ein Test prüft das.
 
+## 0.1.14 – 2026-12-02
+- Neu: Im Reiter „Mods“ sitzt unten rechts eine feste Leiste mit dem Knopf „Änderungen übernehmen“. Sie bewegt sich beim Scrollen nicht mit und erscheint nur, solange deine Haken nicht dem entsprechen, was im Mods-Ordner liegt.
+
 ## 0.1.13 – 2026-12-02
 - Neu: Die Mod-Bibliothek hat jetzt einen eigenen Reiter „Mods“. Ein grüner Punkt am Reiter zeigt, dass empfohlene Mods (etwa Distant Horizons oder die Fernsicht) noch nicht in Gebrauch sind. Wer eine Mod bewusst abwählt, sieht den Punkt dafür nicht mehr.
 - Neu: Die Fernsicht steht unter Distant Horizons. Schaltest du Distant Horizons an, geht die Fernsicht mit an; du kannst sie danach einzeln abwählen. Schaltest du Distant Horizons ab, geht sie mit aus.

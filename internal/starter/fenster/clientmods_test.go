@@ -97,6 +97,10 @@ func beispielModsAnsichten(jetzt time.Time) []beispielMods {
 	}
 
 	add("voll", beispielModsAnsicht(jetzt), nil, nil, scroll(0))
+	// Alles übernommen: die feste Leiste unten rechts fehlt.
+	uebernommen := beispielModsAnsicht(jetzt)
+	allesInBetrieb(uebernommen)
+	add("uebernommen", uebernommen, nil, nil, scroll(0))
 	add("voll-unten", beispielModsAnsicht(jetzt), nil, nil, func(u *oberflaeche, _ time.Time) {
 		u.modsS.liste.Position.First, u.modsS.liste.Position.Offset = 1, 0
 	})

@@ -252,8 +252,11 @@ Einstellungen › Client, das Zahnrad oben rechts):
   verfügbar*. Warnungen, Hinweise des Katalogs (etwa zu Nvidium und Shadern) und
   der Grund bei nicht wählbaren Einträgen stehen dabei. Die erkannte Grafikkarte
   steht in einer eigenen Karte; Nvidium bleibt für diesen PC abschaltbar.
-- **Haken ändern nichts sofort.** Haken setzen, „Änderungen prüfen“, dann zeigt
-  eine Rückfrage jede Datei (anlegen, ersetzen, ein-/ausschalten, löschen), die
+- **Haken ändern nichts sofort.** Haken setzen, dann erscheint unten rechts im
+  Reiter eine feste Leiste („n Änderungen noch nicht übernommen“, Knopf
+  „Änderungen übernehmen“); sie scrollt nicht mit der Liste mit und ist nur da,
+  solange die Haken nicht dem entsprechen, was im Mods-Ordner liegt. Der Knopf
+  fragt zuerst nach dem Plan: Eine Rückfrage zeigt jede Datei (anlegen, ersetzen, ein-/ausschalten, löschen), die
   Download-Größe, Konflikte, Warnungen, Dateinamen mit `_wanderwelt` und den neuen
   Ordner. Erst „Durchführen“ schickt genau diesen Plan. Gibt es nichts zu tun,
   steht nur ein Hinweis da; geänderte Haken werden dann ohne Dateiänderung
