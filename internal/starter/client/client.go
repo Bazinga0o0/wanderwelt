@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
@@ -133,6 +134,7 @@ func New(g *group.Group) *Client {
 	// Die Karte holt bis zu acht Kacheln gleichzeitig; ohne mehr Platz für
 	// ruhende Verbindungen gäbe es für jede einen neuen TLS-Aufbau.
 	tr.MaxIdleConnsPerHost = 8
+	tr.DialContext = erstIPv4(tr.DialContext)
 	return &Client{
 		base:  strings.TrimRight(strings.TrimSpace(g.Coordinator), "/"),
 		token: strings.TrimSpace(g.Token),
@@ -140,6 +142,24 @@ func New(g *group.Group) *Client {
 		// Keine Gesamtzeit am http.Client: Blobs dürfen lange laufen. Normale
 		// Aufrufe begrenzt call über den Kontext.
 		http: &http.Client{Transport: tr},
+	}
+}
+
+// erstIPv4 verbindet zum Koordinator zuerst über IPv4 und nur, wenn das
+// scheitert, wie gewohnt. Der Koordinator erkennt „selbes Netz wie der Host“
+// an der öffentlichen Adresse; kämen Host und Mitspieler über verschiedene
+// Adressfamilien, passte sie nie (LAN-Umleitung).
+func erstIPv4(dial func(ctx context.Context, network, addr string) (net.Conn, error)) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	if dial == nil {
+		dial = (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext
+	}
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if network == "tcp" {
+			if c, err := dial(ctx, "tcp4", addr); err == nil || ctx.Err() != nil {
+				return c, err
+			}
+		}
+		return dial(ctx, network, addr)
 	}
 }
 
@@ -327,6 +347,14 @@ func (c *Client) HandoverAbort(ctx context.Context, req api.HandoverAbortRequest
 // Release gibt den Zuschlag zurück (POST /v1/lease/release).
 func (c *Client) Release(ctx context.Context, req api.ReleaseRequest) error {
 	return c.call(ctx, callTimeout, http.MethodPost, "/v1/lease/release", req, nil)
+}
+
+// LanReachable meldet dem Koordinator, dass dieser PC im selben Netz wie der
+// Host sitzt und dessen LAN-Adresse erreicht (POST /v1/lan/reachable, ohne
+// Körper). Fehler (409: anderes Netz oder keine LAN-Adresse; 400: kein
+// Minecraft-Name) gibt es als *StatusError wie bei den übrigen Aufrufen.
+func (c *Client) LanReachable(ctx context.Context) error {
+	return c.call(ctx, callTimeout, http.MethodPost, "/v1/lan/reachable", nil, nil)
 }
 
 // HostSettings holt Welt-Einstellungen, Whitelist und Ops für den Host

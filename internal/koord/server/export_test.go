@@ -66,3 +66,9 @@ func SetJobWait(d time.Duration) (restore func()) {
 
 // IDOf liefert die Mitglieds-Kennung der Adresse (nur Tests).
 func (s *Server) IDOf(email string) string { return s.id(email) }
+
+// ClientIP und SameNetwork machen die LAN-Helfer für Tests sichtbar.
+var (
+	ClientIP    = clientIP
+	SameNetwork = sameNetwork
+)

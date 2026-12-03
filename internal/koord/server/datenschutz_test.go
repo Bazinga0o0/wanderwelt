@@ -119,6 +119,7 @@ var datenschutzRouten = []route{
 	{key: "POST /v1/play", skip: "Aktion; Antwort in TestAntwortenDerAktionen"},
 	{key: "POST /v1/lease/heartbeat", skip: "Aktion; Antwort in TestAntwortenDerAktionen"},
 	{key: "POST /v1/lease/release", skip: "Aktion, Antwort 204"},
+	{key: "POST /v1/lan/reachable", skip: "Aktion, Antwort 204"},
 	{key: "POST /v1/presence", skip: "Aktion; Antwort in TestAntwortenDerAktionen"},
 	{key: "POST /v1/handover/start", skip: "Aktion; Antwort in TestAntwortenDerAktionen"},
 	{key: "POST /v1/handover/ready", skip: "Aktion, Antwort 204"},

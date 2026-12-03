@@ -215,6 +215,10 @@ type HeartbeatRequest struct {
 	// es kennt (HeartbeatResponse.EndingOK): Ein älterer lehnt unbekannte
 	// Felder ab.
 	Ending bool `json:"ending,omitempty"`
+	// LanAddress: Adresse des Servers im lokalen Netz des Hosts („IP:Port“).
+	// Der Starter sendet sie nur, wenn der Koordinator sie kennt
+	// (HeartbeatResponse.LanOK); leer: keine (oder nicht mehr).
+	LanAddress string `json:"lan_address,omitempty"`
 }
 
 // ReleaseRequest gibt den Zuschlag zurück.
@@ -243,6 +247,10 @@ type Status struct {
 	HeadGeneration   int64     `json:"head_generation"`
 	WorldID          string    `json:"world_id"`
 	MinecraftAddress string    `json:"minecraft_address"`
+	// LanAddress: Adresse des Servers im lokalen Netz des Hosts. Sie steht
+	// nur drin, wenn der Anfragende von derselben öffentlichen Adresse
+	// kommt wie der Host (selbes Netz).
+	LanAddress string `json:"lan_address,omitempty"`
 	// HeadCreated: Zeit des Heads; SnapshotIntervalS: Abstand der
 	// Zwischenstände (für „nächster Stand“ im Fenster); RestorePending: ein
 	// ausstehendes Zurückholen.
@@ -771,6 +779,13 @@ type HeartbeatResponse struct {
 	// (Neuladen, Rollen-Umschalten); der Host holt dann die Host-Einstellungen
 	// neu und gleicht Whitelist und Ops des laufenden Servers an. 0: unbekannt.
 	MembersVersion int64 `json:"members_version,omitempty"`
+	// LanOK: Der Koordinator kennt HeartbeatRequest.LanAddress; erst dann
+	// sendet der Starter sie.
+	LanOK bool `json:"lan_ok,omitempty"`
+	// LanPlayers: Minecraft-Namen der Mitglieder, die sich zuletzt als im
+	// selben Netz wie der Host gemeldet haben (POST /v1/lan/reachable,
+	// frisch, sortiert); der Host leitet sie per /transfer um.
+	LanPlayers []string `json:"lan_players,omitempty"`
 }
 
 // MemberInfo ist ein Mitglied in der Mitgliederliste (nur für Admins).

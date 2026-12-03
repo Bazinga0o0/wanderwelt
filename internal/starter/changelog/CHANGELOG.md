@@ -9,6 +9,11 @@ die neueste steht oben. Darunter steht je Zeile ein Eintrag der Art
 `- Neu: …`, `- Besser: …` oder `- Behoben: …`. Vor dem Taggen eines Releases
 kommt hier der Eintrag der neuen Version hinein; ein Test prüft das.
 
+## 0.1.15 – 2026-12-03
+- Neu: Sitzt du im selben Netz wie der Host, spielst du jetzt über das lokale Netz statt über den Umweg im Internet. Das senkt die Latenz. Du verbindest dich wie immer mit der Domain; wanderwelt leitet dich nach dem Betreten selbst um. Dabei kann kurz ein Ladebildschirm erscheinen. Die Fernsicht läuft danach weiter.
+- Neu: Beim ersten Hosten fragt Windows einmal nach Administratorrechten. wanderwelt legt damit die Firewall-Regel „wanderwelt LAN“ an (TCP 25565, nur für das lokale Netz). Lehnst du ab, fragt wanderwelt 30 Tage lang nicht noch einmal; dann erreichen andere PCs im Netz dich nicht direkt und bleiben auf dem Weg über das Internet.
+- Behoben: Das Zahnrad der Einstellungen sitzt jetzt genau mittig in seinem Knopf, auch das Loch in der Mitte – bei jeder Windows-Skalierung.
+
 ## 0.1.14 – 2026-12-02
 - Neu: Im Reiter „Mods“ sitzt unten rechts eine feste Leiste mit dem Knopf „Änderungen übernehmen“. Sie bewegt sich beim Scrollen nicht mit und erscheint nur, solange deine Haken nicht dem entsprechen, was im Mods-Ordner liegt.
 

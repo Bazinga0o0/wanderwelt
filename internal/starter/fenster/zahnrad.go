@@ -14,10 +14,9 @@ import (
 )
 
 // zahnradZeichen zeichnet ein Zahnrad (acht Zähne, Loch in der Mitte) der
-// Kantenlänge d. loch ist die Farbe des Untergrunds, durch die man das Loch
-// sieht.
-func zahnradZeichen(gtx layout.Context, farbe, loch color.NRGBA, d unit.Dp) layout.Dimensions {
-	n := gtx.Dp(d)
+// Kantenlänge n Pixel. loch ist die Farbe des Untergrunds, durch die man das
+// Loch sieht. Zähne und Loch haben dieselbe (nicht gerundete) Mitte.
+func zahnradZeichen(gtx layout.Context, farbe, loch color.NRGBA, n int) layout.Dimensions {
 	f := float32(n)
 	mitte := f32.Pt(f/2, f/2)
 	aussen, innen, bohrung := f/2, f/2*0.76, f/2*0.30
@@ -41,10 +40,29 @@ func zahnradZeichen(gtx layout.Context, farbe, loch color.NRGBA, d unit.Dp) layo
 	}
 	p.Close()
 	paint.FillShape(gtx.Ops, farbe, clip.Outline{Path: p.End()}.Op())
-	b := int(bohrung)
-	c := image.Pt(n/2, n/2)
-	paint.FillShape(gtx.Ops, loch, clip.Ellipse{Min: c.Sub(image.Pt(b, b)), Max: c.Add(image.Pt(b, b))}.Op(gtx.Ops))
+	// Das Loch als Vieleck um dieselbe Mitte: clip.Ellipse kennt nur ganze
+	// Pixel und läge bei ungerader Kantenlänge einen halben Pixel daneben.
+	const ecken = 48
+	var b clip.Path
+	b.Begin(gtx.Ops)
+	b.MoveTo(pkt(bohrung, 0))
+	for i := 1; i < ecken; i++ {
+		b.LineTo(pkt(bohrung, float64(i)*2*math.Pi/ecken))
+	}
+	b.Close()
+	paint.FillShape(gtx.Ops, loch, clip.Outline{Path: b.End()}.Op())
 	return layout.Dimensions{Size: image.Pt(n, n)}
+}
+
+// zahnradKante: Kantenlänge des Zahnrads in Pixeln für einen Knopf der
+// Kantenlänge knopf Pixel. Haben beide dieselbe Parität, setzt layout.Center
+// das Zahnrad ohne halben Pixel Versatz genau in die Mitte.
+func zahnradKante(gtx layout.Context, d unit.Dp, knopf int) int {
+	n := gtx.Dp(d)
+	if (knopf-n)%2 != 0 {
+		n++
+	}
+	return n
 }
 
 // einstellungenKnopf ist das Zahnrad oben rechts: Es öffnet die Einstellungen
@@ -74,7 +92,7 @@ func (u *oberflaeche) einstellungenKnopf(gtx layout.Context) layout.Dimensions {
 			t.fokusRing(gtx, sz, kante/2)
 		}
 		return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			return zahnradZeichen(gtx, farbe, grund, 18)
+			return zahnradZeichen(gtx, farbe, grund, zahnradKante(gtx, 18, sz.X))
 		})
 	})
 }

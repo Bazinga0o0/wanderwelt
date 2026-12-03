@@ -353,7 +353,8 @@ func (a *App) startJoin(in playInput, resp *api.PlayResponse, auto int) {
 	a.joinCancel = cancel
 	a.joinWorld = in.world
 	a.mu.Unlock()
-	go a.watchJoin(ctx, cancel, seq, in.c, host, addr, auto, in.fort)
+	lan := a.lanStarten(in.c)
+	go a.watchJoin(ctx, cancel, seq, in.c, lan, host, addr, auto, in.fort)
 }
 
 // stopJoinWatch beendet die Beobachtung des Hosts als Mitspieler.
@@ -361,16 +362,21 @@ func (a *App) stopJoinWatch() {
 	a.mu.Lock()
 	cancel := a.joinCancel
 	a.joinCancel = nil
+	lanCancel := a.lanCancel
+	a.lanCancel = nil
 	a.mu.Unlock()
 	if cancel != nil {
 		cancel()
+	}
+	if lanCancel != nil {
+		lanCancel()
 	}
 }
 
 // watchJoin beobachtet als Mitspieler den Host (watchHost): Ist er bereit,
 // Launcher öffnen und „Server bereit“ zeigen; verschwindet er, von selbst
 // noch einmal „Spielen“ (höchstens maxAutoPlay-mal hintereinander).
-func (a *App) watchJoin(ctx context.Context, cancel context.CancelFunc, seq int, c *client.Client, host api.HostInfo, addr string, auto int, fort bool) {
+func (a *App) watchJoin(ctx context.Context, cancel context.CancelFunc, seq int, c *client.Client, lan *lanWaechter, host api.HostInfo, addr string, auto int, fort bool) {
 	defer func() {
 		cancel()
 		a.mu.Lock()
@@ -394,7 +400,12 @@ func (a *App) watchJoin(ctx context.Context, cancel context.CancelFunc, seq int,
 			a.fortNote(st)
 		}
 		return st, err
-	}, host, joinPoll, joinWatch, joinReadyMax, func(*api.Status) {
+	}, host, joinPoll, joinWatch, joinReadyMax, func(st *api.Status) {
+		// Nennt der Koordinator eine LAN-Adresse (derselbe Netzbereich wie
+		// der Host): Erreichbarkeit prüfen und melden, ohne das Fenster zu
+		// berühren. Spätere Adressen und die Erneuerung der Meldung besorgt
+		// lanSchleife.
+		go lan.pruefen(ctx, c, st, time.Now())
 		a.mu.Lock()
 		if a.phase == phJoined {
 			a.detail = ""
@@ -548,6 +559,19 @@ func (a *App) startHost(in playInput, resp *api.PlayResponse, dauer bool, ov *ov
 		} = a
 		w.OnWeitenImSpiel(func(sicht, simulation int) { uebernehmer.weitenImSpiel(srv, sicht, simulation) })
 	}
+	// Beitritte (Server-Log) gehen an die Host-Sitzung, die erst in host.Run
+	// entsteht (Deps.OnSession); Beitritte davor gibt es nicht (der Server
+	// läuft noch nicht).
+	var sitzung atomic.Pointer[host.Session]
+	if w, ok := srv.Server.(interface {
+		OnBeitritt(func(name, ip string))
+	}); ok {
+		w.OnBeitritt(func(name, ip string) {
+			if s := sitzung.Load(); s != nil {
+				s.Beitritt(name, ip)
+			}
+		})
+	}
 	a.mu.Lock()
 	a.hostCancel, a.hostDone, a.hostAddr, a.hostSrv = cancel, done, addr, srv
 	ownName := ""
@@ -557,6 +581,8 @@ func (a *App) startHost(in playInput, resp *api.PlayResponse, dauer bool, ov *ov
 	a.mu.Unlock()
 	a.setPhase(phStarting, "lädt die Welt …")
 	winsys.KeepAwake(true)
+	// Anderen PCs im Netz den Zugang erlauben; nie blockierend, nie fatal.
+	go firewallPruefenFn()
 
 	pr := newPercent(func(p int) { a.setDetail(fmt.Sprintf("lädt die Welt: %d %%", p)) })
 	ho := a.uebergabe.newSession()
@@ -592,6 +618,9 @@ func (a *App) startHost(in playInput, resp *api.PlayResponse, dauer bool, ov *ov
 		OwnName:        ownName,
 		OnCommitted:    a.onCommitted,
 		WeltLogs:       weltLogsHaken(in.st.MachineID),
+		// Mitspieler im selben Netz per transfer aufs LAN umleiten (lan.go in host).
+		LanWeiterleiter: lanWeiterleiterStarten,
+		OnSession:       sitzung.Store,
 	}
 	if ov != nil {
 		d.TunnelPort = ov.port

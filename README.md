@@ -79,6 +79,19 @@ Spielen:
   dauert etwas. „Hosten ohne Weitergabe beenden“ stoppt den Server für alle,
   ohne Übergabe. Fährst du Windows herunter, während du hostest, hält
   wanderwelt Windows kurz auf, bis die Welt gesichert ist.
+- Im selben Netz wie der Host: Du verbindest dich weiter mit der Domain,
+  daran ändert sich nichts. Sitzt du im selben Netz wie der Host (gleiche
+  öffentliche IP-Adresse, etwa im selben Haushalt), leitet der Host dich
+  nach dem Betreten automatisch auf seine Adresse im lokalen Netz um. Das
+  spart Latenz und Leitung. Es gilt nur, wenn dein wanderwelt diese Adresse
+  erreichen kann; sonst bleibst du auf dem Weg über das Internet. Nach dem
+  Betreten kann kurz ein Ladebildschirm erscheinen. Die Fernsicht (lodsync)
+  läuft danach weiter. Damit andere PCs den Host im Netz erreichen, legt
+  wanderwelt beim ersten Hosten einmal mit einer Windows-Abfrage
+  (Administratorrechte, UAC) die Firewall-Regel „wanderwelt LAN“ an: TCP
+  25565, nur für das lokale Netz. Lehnst du ab, fragt wanderwelt 30 Tage
+  lang nicht erneut; die anderen PCs bleiben dann auf dem Weg über das
+  Internet.
 - Spielst du nur mit, heißt der Knopf „Nicht mehr mitspielen“. Minecraft
   schließt du selbst.
 - „Beenden“ im Menü beendet wanderwelt ganz.

@@ -90,6 +90,11 @@ type gruppe struct {
 	// geschützt durch Gruppenquelle.mu:
 	adresse    string // normalisiert ("" = unbekannt)
 	rohAdresse string
+	// lanAdresse/rohLan: zweite Adresse derselben Gruppe, die der Koordinator
+	// nur Anfragenden im Netz des Hosts nennt (Status.LanAddress); leer, wenn
+	// der letzte Status keine nannte.
+	lanAdresse string
+	rohLan     string
 	status     *api.Status
 	geholt     time.Time // letzter erfolgreicher Abruf
 	versucht   time.Time // letzter Versuch
@@ -130,6 +135,7 @@ func (q *Gruppenquelle) abgleichenLocked() []*gruppe {
 			g = &gruppe{id: e.ID, g: *e.Group, c: neu(e.Group)}
 			if old != nil { // Gruppendatei ausgetauscht (anderer Token): Adresse und Welten behalten
 				g.adresse, g.rohAdresse, g.status, g.geholt = old.adresse, old.rohAdresse, old.status, old.geholt
+				g.lanAdresse, g.rohLan = old.lanAdresse, old.rohLan
 			}
 			q.gruppen[e.ID] = g
 		}
@@ -176,13 +182,19 @@ func (q *Gruppenquelle) holen(ctx context.Context, g *gruppe, minAlter time.Dura
 		q.mu.Unlock()
 		return ok
 	}
-	alt := g.adresse
+	alt, altLan := g.adresse, g.lanAdresse
 	g.status = st
 	g.geholt = q.jetzt()
 	if key, ok := normAdresse(st.MinecraftAddress); ok {
 		g.adresse, g.rohAdresse = key, st.MinecraftAddress
 	}
-	geaendert := g.adresse != alt
+	// Die LAN-Adresse folgt dem Status: fehlt sie (oder ist sie unlesbar),
+	// gilt sie nicht mehr (anderes Netz als der Host).
+	g.lanAdresse, g.rohLan = "", ""
+	if key, ok := normAdresse(st.LanAddress); ok {
+		g.lanAdresse, g.rohLan = key, st.LanAddress
+	}
+	geaendert := g.adresse != alt || g.lanAdresse != altLan
 	q.mu.Unlock()
 	if geaendert && q.Geaendert != nil {
 		q.Geaendert()
@@ -222,7 +234,7 @@ func (q *Gruppenquelle) Aufloesen(ctx context.Context, adresse string) (Ziel, er
 		defer q.mu.Unlock()
 		gs := q.abgleichenLocked()
 		for _, g := range gs {
-			if g.adresse == key {
+			if g.adresse == key || (g.lanAdresse != "" && g.lanAdresse == key) {
 				return g, true
 			}
 		}
@@ -306,6 +318,11 @@ func (q *Gruppenquelle) Gruppen() []DateiGruppe {
 			}
 		}
 		out = append(out, DateiGruppe{Adresse: g.rohAdresse, Name: name})
+		// Die LAN-Adresse ist eine zweite Adresse derselben Gruppe: die Mod
+		// meldet sich auch dort (Umleitung per /transfer ins LAN).
+		if g.lanAdresse != "" && g.lanAdresse != g.adresse {
+			out = append(out, DateiGruppe{Adresse: g.rohLan, Name: name})
+		}
 	}
 	return out
 }

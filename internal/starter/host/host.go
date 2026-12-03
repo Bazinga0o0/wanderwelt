@@ -407,6 +407,17 @@ type Deps struct {
 	// OwnName: Minecraft-Name des Hosts (leer: unbekannt). Gleicht die
 	// Sitzung Whitelist und Ops an, wird er nie entfernt oder hinausgeworfen.
 	OwnName string
+	// LanWeiterleiter (darf nil sein: aus) öffnet den LAN-Weiterleiter, wenn
+	// der Server gestartet ist: addr ist seine Adresse ("ip:port", die
+	// LAN-Adresse für Mitspieler im selben Netz), closer schließt ihn (beim
+	// Stopp und am Ende der Sitzung). Ein Fehler steht nur im Log; die Sitzung
+	// hostet dann ohne Umleitung ins LAN (lan.go). Läuft in der Schleife der
+	// Sitzung und darf nicht blockieren.
+	LanWeiterleiter func() (addr string, closer io.Closer, err error)
+	// OnSession (darf nil sein) bekommt die Sitzung, sobald sie angelegt ist,
+	// noch vor dem Start (für Session.Beitritt von außen). Läuft in der
+	// Goroutine von Run.
+	OnSession func(*Session)
 
 	// Handover (darf nil sein: nie): Kommt hier ein Wert an (oder wird der
 	// Kanal geschlossen), versucht die Sitzung, die laufende Welt an einen
@@ -569,6 +580,9 @@ type Session struct {
 	coordEnding bool
 	hbEnding    bool
 
+	// lan: Umleitung ins LAN (lan.go).
+	lan lanState
+
 	players     []string
 	nextPlayers time.Time
 	plBusy      bool
@@ -719,6 +733,9 @@ func Run(ctx context.Context, d Deps) error {
 		return err
 	}
 	s := newSession(ctx, d)
+	if d.OnSession != nil {
+		d.OnSession(s)
+	}
 	if err := s.prepare(); err != nil {
 		releaseLease(ctx, d.Client, d.LeaseID, d.MachineID)
 		return fmt.Errorf("Hosten abgebrochen: %w", err)
@@ -888,6 +905,7 @@ func (s *Session) loop() error {
 		close(s.quit)
 		s.stopWork(errors.New("Sitzung beendet"))
 		s.stopTunnel()
+		s.lanStop()
 		s.wg.Wait()
 		if s.job != nil {
 			s.job.close()
@@ -1506,6 +1524,7 @@ func (s *Session) onStarted(r startResult) {
 	s.dauerbetrieb() // ein eingeschalteter Dauerbetrieb steht gleich im Log
 	now := s.clk.Now()
 	s.nextPlayers = now
+	s.lanStart() // vor dem tunnel: Wer über ihn kommt, kann gleich weitergeschickt werden
 	s.nextSnap = now.Add(s.snapEvery)
 	// Einmal auftauen schadet nie: Ein übernommener oder zuletzt während
 	// einer Übergabe gespeicherter Stand kann einen eingefrorenen Tick haben.
@@ -1584,7 +1603,7 @@ func (s *Session) heartbeat(now time.Time) {
 	}
 	s.hbReady = s.ready(now)
 	s.hbEnding = s.endingReportable()
-	req := api.HeartbeatRequest{LeaseID: s.d.LeaseID, MachineID: s.d.MachineID, Players: players, Ready: s.hbReady, Ending: s.hbEnding}
+	req := api.HeartbeatRequest{LeaseID: s.d.LeaseID, MachineID: s.d.MachineID, Players: players, Ready: s.hbReady, Ending: s.hbEnding, LanAddress: s.lanAddress()}
 	s.launch(func() func() {
 		ctx, cancel := context.WithTimeout(s.work, heartbeatTimeout)
 		resp, err := s.d.Client.Heartbeat(ctx, req)
@@ -1623,6 +1642,7 @@ func (s *Session) onHeartbeat(sentAt time.Time, resp *api.HeartbeatResponse, err
 			}
 			s.syncMembers(resp.MembersVersion)
 		}
+		s.lanHeartbeat(resp != nil && resp.LanOK, lanPlayersOf(resp))
 	case !s.heartbeating():
 	case errors.Is(err, client.ErrLeaseLost):
 		s.fence(fmt.Errorf("Koordinator lehnt das Lebenszeichen ab: %w", err))
@@ -1661,6 +1681,7 @@ func (s *Session) onPlayers(names []string, err error) {
 		s.seen[n] = true
 	}
 	s.applyModeDebt(names)
+	s.lanPruefen()
 	if s.ho != nil {
 		// Während einer Übergabe zählt keine Leerlauf-Frist.
 		s.hoPlayers(names)
@@ -2515,6 +2536,7 @@ func (s *Session) fence(cause error) {
 // beendet, die Wartezeit also begrenzt).
 func (s *Session) beginStop() {
 	s.phase = phStopping
+	s.lanStop()
 	s.snapRetryAt = time.Time{} // Ende, Fencing, Stop: keine Wiederholung mehr
 	s.exited = nil
 	s.players, s.emptySince = []string{}, time.Time{}
@@ -2629,6 +2651,7 @@ func (s *Session) onServerExit(err error) {
 	// hochladen.
 	s.stopWork(errors.New("Server beendet"))
 	s.stopTunnel()
+	s.lanStop()
 	s.release = true
 	s.phase = phDone
 }

@@ -93,6 +93,9 @@ type Server struct {
 	now   func() time.Time
 	mux   *http.ServeMux
 
+	// lan: LAN-Adresse des Hosts und Meldungen „im selben Netz“ (lan.go).
+	lan lanState
+
 	// phMu ordnet Port-Halter-Aufrufe und Zuschläge: Set für einen neuen
 	// Zuschlag und Clear laufen nur unter phMu, und Clear nur, wenn unter
 	// phMu kein gültiger Host besteht. So kann ein spätes Clear nie den
@@ -269,6 +272,7 @@ func New(cfg *config.Config, lm *lease.Manager, st *store.Store, ph portholder.C
 	s.mux.HandleFunc("POST /v1/play", s.handlePlay)
 	s.mux.HandleFunc("POST /v1/lease/heartbeat", s.handleHeartbeat)
 	s.mux.HandleFunc("POST /v1/lease/release", s.handleRelease)
+	s.mux.HandleFunc("POST /v1/lan/reachable", s.handleLanReachable)
 	s.mux.HandleFunc("POST /v1/presence", s.handlePresence)
 	s.mux.HandleFunc("POST /v1/handover/start", s.handleHandoverStart)
 	s.mux.HandleFunc("POST /v1/handover/ready", s.handleHandoverReady)
@@ -560,7 +564,10 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, s.statusFor(identityOf(r).member.Email))
+	st := s.statusFor(identityOf(r).member.Email)
+	// Die LAN-Adresse des Hosts nur für Spieler im selben Netz.
+	st.LanAddress = s.lanAddressFor(r)
+	writeJSON(w, http.StatusOK, st)
 }
 
 // statusNow ist der Status für die Benachrichtigungen (Server intern, ohne
@@ -1054,12 +1061,15 @@ func (s *Server) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 	s.lm.Report(req.LeaseID, req.Players, req.Ready)
 	s.lm.SetEnding(req.LeaseID, req.Ending)
 	s.statsSample(req.LeaseID, id.member.Email, req.Players)
+	lanPlayers := s.lanBeat(req.LeaseID, clientIP(r), req.LanAddress)
 	// Ältere Starter lesen den Körper nicht; sie prüfen nur auf 2xx.
 	resp := api.HeartbeatResponse{
 		Restore:        s.restoreNotice(),
 		Maintenance:    s.wartungNotice(),
 		MembersVersion: s.membersVersion.Load(),
 		EndingOK:       true,
+		LanOK:          true,
+		LanPlayers:     lanPlayers,
 	}
 	if h := s.ho.Load(); h != nil && h.oldLease == req.LeaseID {
 		resp.Handover = s.handoverState(h, true, id.member.Email)

@@ -333,8 +333,9 @@ type coord struct {
 	mu       sync.Mutex
 	commits  []api.CommitRequest // Commit-Versuche von hostMachine (auch erfolglose)
 	onCommit func()
-	readies  []bool // ready aus jedem Lebenszeichen von hostMachine
-	endings  []bool // ending aus jedem Lebenszeichen von hostMachine
+	readies  []bool   // ready aus jedem Lebenszeichen von hostMachine
+	endings  []bool   // ending aus jedem Lebenszeichen von hostMachine
+	lanAddrs []string // lan_address aus jedem Lebenszeichen von hostMachine
 }
 
 // newCoord: tweak (darf fehlen) ändert die Konfiguration vor dem Start.
@@ -431,6 +432,7 @@ func newCoord(t *testing.T, tweak ...func(*config.Config)) *coord {
 					co.mu.Lock()
 					co.readies = append(co.readies, req.Ready)
 					co.endings = append(co.endings, req.Ending)
+					co.lanAddrs = append(co.lanAddrs, req.LanAddress)
 					co.mu.Unlock()
 				}
 			}
@@ -525,6 +527,13 @@ func (co *coord) heartbeatEndings() []bool {
 	co.mu.Lock()
 	defer co.mu.Unlock()
 	return slices.Clone(co.endings)
+}
+
+// heartbeatLanAddrs liefert lan_address aus allen Lebenszeichen von hostMachine.
+func (co *coord) heartbeatLanAddrs() []string {
+	co.mu.Lock()
+	defer co.mu.Unlock()
+	return slices.Clone(co.lanAddrs)
 }
 
 func (co *coord) setOnCommit(f func()) {

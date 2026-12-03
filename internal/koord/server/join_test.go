@@ -62,6 +62,7 @@ func TestJoinGuestOnlyJoin(t *testing.T) {
 		{"POST", "/v1/presence"},
 		{"POST", "/v1/lease/heartbeat"},
 		{"POST", "/v1/lease/release"},
+		{"POST", "/v1/lan/reachable"},
 		{"POST", "/v1/handover/start"},
 		{"POST", "/v1/handover/ready"},
 		{"GET", "/v1/host/settings"},

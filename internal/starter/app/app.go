@@ -199,6 +199,7 @@ type App struct {
 	hostSrv *watchedServer
 
 	joinCancel context.CancelFunc // beobachtet als Mitspieler den Host (watchJoin)
+	lanCancel  context.CancelFunc // LAN-Schleife des Mitspielers (lanSchleife), hängt am Mitspielen
 	joinSeq    int
 	joinWorld  string // Welt, die dieser PC als Mitspieler beobachtet (für den Merker des Fortsetzens)
 

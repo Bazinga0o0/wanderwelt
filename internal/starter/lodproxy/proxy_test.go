@@ -34,6 +34,7 @@ type koord struct {
 	adresse string
 	welten  []api.GroupWorld
 	laufend string
+	lan     string // LanAddress im Status ("": keine)
 
 	mu     sync.Mutex
 	lod    []*http.Request // nur Pfad, Abfrage und Header
@@ -61,7 +62,7 @@ func (k *koord) handle(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/v1/status" {
 		k.mu.Lock()
 		k.status++
-		st := api.Status{MinecraftAddress: k.adresse, Worlds: k.welten, RunningWorld: k.laufend}
+		st := api.Status{MinecraftAddress: k.adresse, LanAddress: k.lan, Worlds: k.welten, RunningWorld: k.laufend}
 		k.mu.Unlock()
 		json.NewEncoder(w).Encode(st)
 		return

@@ -70,7 +70,8 @@ type fabric struct {
 	proc *process  // zuletzt gestarteter Prozess
 	rc   *rconConn // RCON zu proc
 
-	weitenFn func(sicht, simulation int) // Rückruf, siehe OnWeitenImSpiel
+	weitenFn   func(sicht, simulation int) // Rückruf, siehe OnWeitenImSpiel
+	beitrittFn func(name, ip string)       // Rückruf, siehe OnBeitritt
 }
 
 // config ist das geprüfte Ergebnis von Prepare.
@@ -766,7 +767,8 @@ func (f *fabric) launch() (*process, *rconConn, error) {
 	}
 
 	weiten := make(chan [2]int, 16)
-	lf.onLine = weitenZeilenHaken(weiten)
+	beitritte := make(chan [2]string, 16)
+	lf.onLine = zeilenHaken(weitenZeilenHaken(weiten), beitrittZeilenHaken(beitritte))
 
 	cmd := serverCmd(cfg)
 	cmd.Stdout = lf
@@ -796,6 +798,7 @@ func (f *fabric) launch() (*process, *rconConn, error) {
 	}
 	go p.wait()
 	f.starteWeitenLauf(weiten, p.done)
+	f.starteBeitrittLauf(beitritte, p.done)
 	rc := newRCON(net.JoinHostPort(serverIP, strconv.Itoa(rconPort)), pw)
 	f.proc, f.rc = p, rc
 	return p, rc, nil
