@@ -9,6 +9,10 @@ die neueste steht oben. Darunter steht je Zeile ein Eintrag der Art
 `- Neu: …`, `- Besser: …` oder `- Behoben: …`. Vor dem Taggen eines Releases
 kommt hier der Eintrag der neuen Version hinein; ein Test prüft das.
 
+## 0.1.16 – 2026-12-09
+- Behoben: Die Einstellung „Threads für C2ME“ im Reiter Hosten wirkt jetzt. Vorher hat C2ME sie nicht bekommen und fast alle Prozessorkerne belegt, auch die, die dein eigenes Minecraft braucht.
+- Besser: Der Server räumt seinen Speicher jetzt in kürzeren Pausen auf (Aikar's Flags). Das verringert kurze Ruckler, wenn viele Chunks geladen werden.
+
 ## 0.1.15 – 2026-12-03
 - Neu: Sitzt du im selben Netz wie der Host, spielst du jetzt über das lokale Netz statt über den Umweg im Internet. Das senkt die Latenz. Du verbindest dich wie immer mit der Domain; wanderwelt leitet dich nach dem Betreten selbst um. Dabei kann kurz ein Ladebildschirm erscheinen. Die Fernsicht läuft danach weiter.
 - Neu: Beim ersten Hosten fragt Windows einmal nach Administratorrechten. wanderwelt legt damit die Firewall-Regel „wanderwelt LAN“ an (TCP 25565, nur für das lokale Netz). Lehnst du ab, fragt wanderwelt 30 Tage lang nicht noch einmal; dann erreichen andere PCs im Netz dich nicht direkt und bleiben auf dem Weg über das Internet.

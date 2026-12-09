@@ -144,6 +144,12 @@ func (f *fabric) Prepare(ctx context.Context, in PrepareInput) error {
 	// Konfigdateien: Fehler hier halten den Serverstart nicht auf.
 	applyConfigs(cfg.dir, in.Paths.Configs)
 
+	// Thread-Zahl für C2ME aus dem Leistungsprofil; nach den Konfigdateien
+	// aus dem Manifest, damit die Einstellung im Hosten-Reiter gilt.
+	if err := applyC2MEConfig(cfg.dir, in.Profile); err != nil {
+		log.Printf("mcserver: C2ME-Threads nicht eingetragen, der Server startet trotzdem: %v", err)
+	}
+
 	// Chat-Einstellung der Welt in die Konfig-Datei der Chatverlauf-Mod; nach
 	// den Konfigdateien aus dem Manifest, damit die Gruppeneinstellung gilt.
 	// Scheitert das Schreiben bei „aus“, startet der Server nicht (sonst
@@ -806,11 +812,42 @@ func (f *fabric) launch() (*process, *rconConn, error) {
 
 // serverCmd baut den Java-Aufruf des Servers (ohne ihn zu starten).
 func serverCmd(cfg *config) *exec.Cmd {
-	cmd := exec.Command(cfg.java,
-		"-Xms1024M", fmt.Sprintf("-Xmx%dM", cfg.xmx),
-		"-jar", jarArg(cfg.dir, cfg.jar), "nogui")
+	args := append([]string{"-Xms1024M", fmt.Sprintf("-Xmx%dM", cfg.xmx)}, g1Flags(cfg.xmx)...)
+	args = append(args, "-jar", jarArg(cfg.dir, cfg.jar), "nogui")
+	cmd := exec.Command(cfg.java, args...)
 	cmd.Dir = cfg.dir
 	return cmd
+}
+
+// g1Flags sind die G1-Einstellungen aus Aikar's Flags: kurze GC-Pausen statt
+// seltener langer Ruckler bei viel kurzlebigem Müll. Ohne Xms = Xmx und ohne
+// AlwaysPreTouch, denn auf dem Host-PC läuft meist auch das eigene Minecraft
+// und der Server soll den Speicher nicht gleich beim Start ganz belegen. Ab
+// 12 GB Heap gelten Aikars Werte für große Heaps.
+func g1Flags(xmxMB int) []string {
+	newSize, maxNew, region, reserve, ihop := 30, 40, 8, 20, 15
+	if xmxMB >= 12*1024 {
+		newSize, maxNew, region, reserve, ihop = 40, 50, 16, 15, 20
+	}
+	return []string{
+		"-XX:+UseG1GC",
+		"-XX:+ParallelRefProcEnabled",
+		"-XX:MaxGCPauseMillis=200",
+		"-XX:+UnlockExperimentalVMOptions",
+		"-XX:+DisableExplicitGC",
+		fmt.Sprintf("-XX:G1NewSizePercent=%d", newSize),
+		fmt.Sprintf("-XX:G1MaxNewSizePercent=%d", maxNew),
+		fmt.Sprintf("-XX:G1HeapRegionSize=%dM", region),
+		fmt.Sprintf("-XX:G1ReservePercent=%d", reserve),
+		"-XX:G1HeapWastePercent=5",
+		"-XX:G1MixedGCCountTarget=4",
+		fmt.Sprintf("-XX:InitiatingHeapOccupancyPercent=%d", ihop),
+		"-XX:G1MixedGCLiveThresholdPercent=90",
+		"-XX:G1RSetUpdatingPauseTimePercent=5",
+		"-XX:SurvivorRatio=32",
+		"-XX:+PerfDisableSharedMem",
+		"-XX:MaxTenuringThreshold=1",
+	}
 }
 
 // jarArg ist der Pfad des Server-Jars für -jar, relativ zum Arbeitsordner

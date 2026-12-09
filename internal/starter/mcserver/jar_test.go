@@ -23,7 +23,8 @@ func TestJarArgRelativeToServerDir(t *testing.T) {
 	}
 	// So steht es im Aufruf von Java, mit dem Server-Ordner als Arbeitsordner.
 	cmd := serverCmd(&config{dir: dir, java: filepath.Join(home, "deps", "java", "bin", "java.exe"), jar: jar, xmx: 2048})
-	if cmd.Dir != dir || !slices.Equal(cmd.Args[1:], []string{"-Xms1024M", "-Xmx2048M", "-jar", got, "nogui"}) {
+	want := append(append([]string{"-Xms1024M", "-Xmx2048M"}, g1Flags(2048)...), "-jar", got, "nogui")
+	if cmd.Dir != dir || !slices.Equal(cmd.Args[1:], want) {
 		t.Fatalf("Aufruf %q in %q", cmd.Args, cmd.Dir)
 	}
 	if runtime.GOOS == "windows" {
